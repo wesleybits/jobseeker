@@ -5,10 +5,10 @@ import scala.util.Try
 import java.util.concurrent.LinkedTransferQueue
 import java.util.concurrent.Executors
 
-/**  Sink[+T]
+/** Sink[+T]
   *
-  * Input protocol for sink actors. If you're working with streams, you will 
-  * want to use sinks to be able to collect, aggregate, and handle streaming 
+  * Input protocol for sink actors. If you're working with streams, you will
+  * want to use sinks to be able to collect, aggregate, and handle streaming
   * output.
   *
   * Specific Sink[T] protocols specialized to a stream's output type are
@@ -16,33 +16,32 @@ import java.util.concurrent.Executors
   */
 enum Sink[+T] {
 
-  /**
-    * Indicates the stream has been closed, and no further data will be 
-    * provided. On receipt, it's a good idea to finish up, and `State.stop` 
-    * your actor.
+  /** Indicates the stream has been closed, and no further data will be
+    * provided. On receipt, it's a good idea to finish up, and `State.stop` your
+    * actor.
     */
-  case Closed extends Sink[Nothing] 
+  case Closed extends Sink[Nothing]
 
-  /**
-    * Indicates a new data item has been emitted by the stream.
+  /** Indicates a new data item has been emitted by the stream.
     *
-    * @param item: T
+    * @param item
+    *   The new data blob fresh out the stream
     */
   case Item(item: T)
 }
 
 extension [T](actor: Actor[Sink[T]]) {
-  /**
-    * Fan-in operator: Feeds outputs from a collection of streams into a 
-    * single sink. All streams must finish with the same output type. The
-    * `Sink.Closed` signal is only propagated after all streams have been 
-    * drained and closed.
+
+  /** Fan-in operator: Feeds outputs from a collection of streams into a single
+    * sink. All streams must finish with the same output type. The `Sink.Closed`
+    * signal is only propagated after all streams have been drained and closed.
     *
-    * @param inputs: Sink[?, T]*
+    * @param inputs
+    *   a collection of Streams outputting elements of T
     */
   def fanInFrom(inputs: Stream[?, T]*)(using ExecutionContext): Unit = {
     def act(left: Int): ActorFunction[Sink[T]] = {
-      case signal @ Sink.Item(_)   => actor ! signal; State.Same      
+      case signal @ Sink.Item(_)   => actor ! signal; State.Same
       case Sink.Closed if left > 1 => State.Next(act(left - 1))
       case signal @ Sink.Closed    => actor ! signal; State.Stop
     }
@@ -52,221 +51,236 @@ extension [T](actor: Actor[Sink[T]]) {
   }
 }
 
-/**   Stream[In, Out]
-  * 
-  * This implements a headless processing pipeline. Elements to process can be 
-  * sent in via `apply`. Streams are constructed with `Stream.begin`, and 
-  * output is gathered by giving an `Actor[stream.Sink]` to the `stream.sink` 
-  * method. Once you're done giving input to the Stream, be sure to `close` it 
-  * to signal the end of processing to the stream's probes and sinks.
+/** This implements a headless processing pipeline. Elements to process can be
+  * sent in via `apply`. Streams are constructed with `Stream.begin`, and output
+  * is gathered by giving an `Actor[stream.Sink]` to the `stream.sink` method.
+  * Once you're done giving input to the Stream, be sure to `close` it to signal
+  * the end of processing to the stream's probes and sinks.
   *
-  * Streams are composed of Actors. Every processing step is wrapped in it's 
-  * own Actor to ensure that every step can run concurrently. This is also why 
-  * users are expected to write their own actors to sink data out of the ends 
-  * of their own streams.
-  * 
-  * The implementation itself is **NOT** immutable, but it has immutable 
-  * behavior, so care must be taken when composing streams (this does let you 
-  * get away with certain, possibly useful, shenanigans that I'm just gonna 
-  * let you get away with). `map*` and `unmap*` functions will always return 
-  * the updated stream, so be sure to capture the result rather than discard
-  * it. Nothing sucks more than trying to sink a stream early, or apply
-  * inputs late.
+  * Streams are composed of Actors. Every processing step is wrapped in it's own
+  * Actor to ensure that every step can run concurrently. This is also why users
+  * are expected to write their own actors to sink data out of the ends of their
+  * own streams.
   *
-  * Streams are lightweight enough to be disposable. Just be sure to `close` 
+  * The implementation itself is **NOT** immutable, but it has immutable
+  * behavior, so care must be taken when composing streams (this does let you
+  * get away with certain, possibly useful, shenanigans that I'm just gonna let
+  * you get away with). `map*` and `unmap*` functions will always return the
+  * updated stream, so be sure to capture the result rather than discard it.
+  * Nothing sucks more than trying to sink a stream early, or apply inputs late.
+  *
+  * Streams are lightweight enough to be disposable. Just be sure to `close`
   * them once you're done with them.
   *
-  * `map`, `mapSeq`, and `mapFuture` append processing steps to the end of the 
+  * `map`, `mapSeq`, and `mapFuture` append processing steps to the end of the
   * stream.
   *
-  * `unmap`, `unmapSeq`, and `unmapFuture` prepend processing steps to the 
-  * head of the stream.
+  * `unmap`, `unmapSeq`, and `unmapFuture` prepend processing steps to the head
+  * of the stream.
   *
   * Streams may be appended end-to-end with `append` or `++`.
-*
-* Values can be applied to streams like functions. Streams either accept single elements, or iterable collections of elements.
   *
-  * Streams must be `closed` once all input has been consumed. Once closed, a 
-  * stream will not produce any further output. Closing a stream will allow it 
-  * to fully drain. This will also signal to your sinks that processing is finished.
+  * Values can be applied to streams like functions. Streams either accept
+  * single elements, or iterable collections of elements.
   *
-  * Streams are eager and greedy. Ensure that your sinks are in place before 
+  * Streams must be `closed` once all input has been consumed. Once closed, a
+  * stream will not produce any further output. Closing a stream will allow it
+  * to fully drain. This will also signal to your sinks that processing is
+  * finished.
+  *
+  * Streams are eager and greedy. Ensure that your sinks are in place before
   * feeding in any data. Failure to do this will incur data losses.
   *
   * Be sure that you close your streams once all your data has been fed in. It'
   * s the only way to signal completion to your sinks.
   *
-  * Once a Stream is closed, it is effectively useless. Rebuild a new stream if 
-  * you need to do further processing. It's useful to treat streams as 
+  * Once a Stream is closed, it is effectively useless. Rebuild a new stream if
+  * you need to do further processing. It's useful to treat streams as
   * disposable, anyway.
   */
 sealed trait Stream[In, Out] {
-  /**
-    * A specialized theater.Sink[T] type instance, defined as
+
+  /** A specialized theater.Sink[T] type instance, defined as
     * `theater.Sink[Out]`. Provided as a convenience to the user.
     */
   final type Sink = theater.Sink[Out]
 
-  /** 
-    * Append a processing step to the current stream.
+  /** Append a processing step to the current stream.
     *
-    * @param fn: Out => A
-    * @return Stream[In, A]
+    * @param fn
+    *   A processing step transforming an Out into an A
+    * @return
+    *   A new stream with the new processing step.
     */
   def map[A](fn: Out => A): Stream[In, A]
 
-  /**
-    * Append a processing step that returns some Iterable (supertype of List,
+  /** Append a processing step that returns some Iterable (supertype of List,
     * Vector, Set, etc)
     *
-    * @param fn: Out => Seq[A]
-    * @return Stream[In, A]
+    * @param fn
+    *   A processing step transforming an Out into some Iterable[A]
+    * @return
+    *   A new stream with the new processing step with the Iterable[A] result properly flattened
     */
   def mapIterable[A](fn: Out => Iterable[A]): Stream[In, A]
 
-  /**
-      * Append a processing step that returns a Future.
-      *
-      * @param fn: Out => Future[A]
-      * @return Stream[In, A]
-      */
+  /** Append a processing step that returns a Future.
+    *
+    * @param fn
+    *   A processing step transforming an Out into a Future[A]
+    * @return
+    *   A new stream with the new processing step with the Future[A] result properly flattened
+    */
   def mapFuture[A](fn: Out => Future[A]): Stream[In, A]
 
-  /**
-      * Prepend a processing step.
-      *
-      * @param fn: A => In
-      * @return Stream[A, Out]
-      */
+  /** Prepend a processing step.
+    *
+    * @param fn
+    *   A processing step to add to the front of the stream
+    * @return
+    *   A new stream with the processing step as the new head
+    */
   def unmap[A](fn: A => In): Stream[A, Out]
 
-  /**
-    * Prepend a processing step that returns some Iterable (high-level supertype of List, 
-    * Vector, Set, etc)
+  /** Prepend a processing step that returns some Iterable (high-level supertype
+    * of List, Vector, Set, etc)
     *
-    * @param fn: A => Seq[In]
-    * @return Stream[A, Out]
+    * @param fn
+    *   A processing step to add to the front of the stream
+    * @return
+    *   A new stream with the flattened processing step as the new head
     */
   def unmapIterable[A](fn: A => Iterable[In]): Stream[A, Out]
 
-  /**
-    * Prepend a processing step that returns a Future
+  /** Prepend a processing step that returns a Future
     *
-    * @param fn: A => Future[In]
-    * @return Stream[A, Out]
+    * @param fn
+    *   A processing step to add to the front of the stream
+    * @return
+    *   A new stream with the flattened processing step as the new head
     */
   def unmapFuture[A](fn: A => Future[In]): Stream[A, Out]
 
-
-  /**
-    * Append a stream to the tail of this one.
+  /** Append a stream to the tail of this one.
     *
-    * @param other: Stream[Out, A]
-    * @return Stream[In, A]
+    * @param other
+    *   The other stream
+    * @return
+    *   A new, fully connected, stream spanning this head, and the other's tail
     */
   def append[A](other: Stream[Out, A]): Stream[In, A]
 
-  /**
-    * Alias for `append`. Appends a stream to the tail of this one.
+  /** Alias for `append`. Appends a stream to the tail of this one.
     *
-    * @param other: Stream[Out, A]
-    * @return Stream[In, A]
+    * @param other
+    *   The other stream
+    * @return
+    *   A new, fully connected, stream spanning this head, and the other's tail
     */
   final def ++[A](other: Stream[Out, A]): Stream[In, A] = append(other)
 
-  /**
-    * Provide a stateful sink actor to collect output. Does not terminate the 
-    * stream, so further processing can be appended after giving a sink. Sinks 
-    * may be applied mis-stream, and will not effect downstream results, if 
-    * any.
+  /** Provide a stateful sink actor to collect output. Does not terminate the
+    * stream, so further processing can be appended after giving a sink. Sinks
+    * may be applied mis-stream, and will not effect downstream results, if any.
     *
     * See `theater.Sink[+T]` for details on the protocol to implement.
     *
-    * @param sinkActor: Actor[this.Sink]
-    * @return Stream[In, Out]
+    * Be mindful that this operation has side-effects: that being the sink is 
+    * statefully added as a subscriber for the tail of this stream.
+    *
+    * @param sinkActor
+    *   The sink as an Actor[this.Sink]
+    * @return
+    *   This stream.
     */
   def sink(sinkActor: Actor[Sink]): Stream[In, Out]
 
-  /**
-    * Alternative to giving an actor, a function can be provided instead. This 
-    * can be use to receive output from the stream, with a signal to indicate 
-    * that the stream has been closed. Sinks may be applied midstream, and 
-    * will not effect downstream results, if any.
+  /** Alternative to giving an actor, a function can be provided instead. This
+    * can be use to receive output from the stream, with a signal to indicate
+    * that the stream has been closed. Sinks may be applied midstream, and will
+    * not effect downstream results, if any.
     *
     * See `theater.Sink[+T]` for details on the input datatype.
     *
-    * @param fn: this.Sink => Any
-    * @return Stream[In, Out]
+    * @param fn
+    *   The functional sink.
+    * @return
+    *   Stream[In, Out]
     */
   def sink(fn: Sink => Any): Stream[In, Out]
 
-  /**
-    * Feed the stream a single input.
+  /** Feed the stream a single input.
     *
-    * @param elt: In
+    * @param elt
+    *   The input element
     */
   def apply(elt: In): Unit
 
-  /**
-    * Feed the stream an `Iterable[In]` collection of input.
+  /** Feed the stream an `Iterable[In]` collection of input.
     *
-    * @param coll: Iterable[In]
+    * @param coll:
+    *   The input collection
     */
   def apply(coll: Iterable[In]): Unit
 
-  /**
-    * Automatically route outputs from this stream to a collection of other 
-    * streams. This will also automatically route closeing signals once this 
+  /** Automatically route outputs from this stream to a collection of other
+    * streams. This will also automatically route closeing signals once this
     * stream is closed and fully drained.
     *
     * If you don't intend for closing signals to propagate, do kindly give
     * `fanOutTo_nonClosing` a looking-over.
+    *
     * @param outputs
+    *   The streams to fan outputs to.
     * @return
+    *   This stream.
     */
   def fanOutTo(outputs: Stream[Out, ?]*): Stream[In, Out]
 
   def fanOutTo_nonClosing(outputs: Stream[Out, ?]*): Stream[In, Out]
 
-  /**
-    * Fan inputs into thie stream from a number of others. Will propagate 
-    * closing signals once all input streams have been closed and fully
-    * drained.
+  /** Fan inputs into thie stream from a number of others. Will propagate
+    * closing signals once all input streams have been closed and fully drained.
     *
     * If you don't want the closing signal propagated, use
     * `fanInFrom_nonClosing` instead.
     *
-    * @param inputs: Stream[?, In]*
-    * @return: Stream[In, Out]
+    * @param inputs
+    *   Streams to read input from.
+    * @return:
+    *   This stream
     */
   def fanInFrom(inputs: Stream[?, In]*): Stream[In, Out]
 
-  /**
-    * Fan inputs to this stream from a number of others. Will not propagate 
+  /** Fan inputs to this stream from a number of others. Will not propagate
     * closing signals.
     *
-    * @param inputs: Stream[?, A]
-    * @return: Stream[In, Out]
+    * @param inputs
+    *   Streams to read inputs from.
+    * @return
+    *   This stream
     */
-  def fanInFrom_nonClosing(inputs: Stream[?, In] *): Stream[In, Out]
+  def fanInFrom_nonClosing(inputs: Stream[?, In]*): Stream[In, Out]
 
-  /**
-    * Shut down the stream. This renders further processing in this 
-    * instance impossible after the stream has been fully drained. 
-    * Returns a Future[Unit] to synchronize on once the stream is 
-    * finished draining.
+  /** Shut down the stream. This renders further processing in this instance
+    * impossible after the stream has been fully drained. Returns a Future[Unit]
+    * to synchronize on once the stream is finished draining.
     *
-    * @return: Future[Unit]
+    * @return
+    *   Future[Unit] that completes only when all other data submitted before 
+    *   the closing signal is finished processing.
     */
   def close(): Future[Unit]
 }
 
 object Stream {
-  /**
-    * Create a new Stream[A, B] with a single processing step.
+
+  /** Create a new Stream[A, B] with a single processing step.
     *
-    * @param fn: A => B
-    * @return Stream[A, B]
+    * @param fn
+    *   First step in our new stream.
+    * @return
+    *   A new, single-step stream.
     */
   def begin[A, B](fn: A => B)(using ExecutionContext): Stream[A, B] = {
     def act(subs: Vector[StreamIn[B]]): StreamFunction[A, B] = {
@@ -287,14 +301,17 @@ object Stream {
     Impl(in(firstCell), out(firstCell))
   }
 
-  /**
-    * Create a new Stream[A, B] with a single processing step. This is for 
+  /** Create a new Stream[A, B] with a single processing step. This is for
     * functions that return some Seq.
     *
-    * @param fn: A => Seq[B]
-    * @return Stream[A, B]
+    * @param fn
+    *   The first step in our new stream.
+    * @return
+    *   A new single-step stream.
     */
-  def beginIterable[A, B](fn: A => Iterable[B])(using ExecutionContext): Stream[A, B] = {
+  def beginIterable[A, B](
+      fn: A => Iterable[B]
+  )(using ExecutionContext): Stream[A, B] = {
     def act(subs: Vector[StreamIn[B]]): StreamFunction[A, B] = {
       case Proto.Process(data) =>
         fn(data).foreach(result => subs.foreach(_ ! Proto.Process(result)))
@@ -312,14 +329,17 @@ object Stream {
     Impl(in(firstCell), out(firstCell))
   }
 
-  /**
-    * Create a new Stream[A, B] with a single processing step. This is for
+  /** Create a new Stream[A, B] with a single processing step. This is for
     * functions that return some Future.
     *
-    * @param fn: A => Future[B]
-    * @return Stream[A, B]
+    * @param fn:
+    *   The first step in our stream.
+    * @return
+    *   A new single-step stream.
     */
-  def beginFuture[A, B](fn: A => Future[B])(using ExecutionContext): Stream[A, B] = {
+  def beginFuture[A, B](
+      fn: A => Future[B]
+  )(using ExecutionContext): Stream[A, B] = {
     def act(subs: Vector[StreamIn[B]]): StreamFunction[A, B] = {
       case Proto.Process(data) =>
         fn(data).foreach(result => subs.foreach(_ ! Proto.Process(result)))
@@ -348,18 +368,31 @@ object Stream {
   private type StreamCell[In, Out] = Actor[Proto[In, Out]]
 
   private def in[A, B](cell: StreamCell[A, B]): StreamIn[A] = cell.asInstanceOf
-  private def out[A, B](cell: StreamCell[A, B]): StreamOut[B] = cell.asInstanceOf
+  private def out[A, B](cell: StreamCell[A, B]): StreamOut[B] =
+    cell.asInstanceOf
 
   private type StreamFunction[In, Out] = ActorFunction[Proto[In, Out]]
 
-  private case class Impl[In, Out](head: StreamIn[In], tail: StreamOut[Out])(using ExecutionContext) extends Stream[In, Out] {
-    def map[A](fn: Out => A): Stream[In, A] = this ++ begin(fn)
-    def mapIterable[A](fn: Out => Iterable[A]): Stream[In, A] = this ++ beginIterable(fn)
-    def mapFuture[A](fn: Out => Future[A]): Stream[In, A] = this ++ beginFuture(fn)
+  private case class Impl[In, Out](head: StreamIn[In], tail: StreamOut[Out])(
+      using ExecutionContext
+  ) extends Stream[In, Out] {
+    def map[A](fn: Out => A): Stream[In, A] =
+      this ++ begin(fn)
 
-    def unmap[A](fn: A => In): Stream[A, Out] = begin(fn) ++ this
-    def unmapIterable[A](fn: A => Iterable[In]): Stream[A, Out] = beginIterable(fn) ++ this
-    def unmapFuture[A](fn: A => Future[In]): Stream[A, Out] = beginFuture(fn) ++ this
+    def mapIterable[A](fn: Out => Iterable[A]): Stream[In, A] =
+      this ++ beginIterable(fn)
+
+    def mapFuture[A](fn: Out => Future[A]): Stream[In, A] =
+      this ++ beginFuture(fn)
+
+    def unmap[A](fn: A => In): Stream[A, Out] =
+      begin(fn) ++ this
+
+    def unmapIterable[A](fn: A => Iterable[In]): Stream[A, Out] =
+      beginIterable(fn) ++ this
+
+    def unmapFuture[A](fn: A => Future[In]): Stream[A, Out] =
+      beginFuture(fn) ++ this
 
     def append[Out2](other: Stream[Out, Out2]): Stream[In, Out2] = other match {
       case Impl(otherHead, otherTail) =>
@@ -436,9 +469,10 @@ object Stream {
     def close(): Future[Unit] = {
       val promise = Promise[Unit]()
       tail ! Proto.Subscribe(Actor.start {
-        case Proto.Process(_) => State.Same
-        case Proto.Subscribe(_) => State.Same
-        case Proto.End if !promise.isCompleted => promise.success(()); State.Stop
+        case Proto.Process(_)                  => State.Same
+        case Proto.Subscribe(_)                => State.Same
+        case Proto.End if !promise.isCompleted =>
+          promise.success(()); State.Stop
         case Proto.End => State.Stop
       })
       head ! Proto.End
@@ -446,4 +480,3 @@ object Stream {
     }
   }
 }
-

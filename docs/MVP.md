@@ -82,17 +82,20 @@ Dependency rule: all arrows point at `core`. `core` depends on nothing. No cycle
 
 ## 4. Configuration
 
-All configuration lives outside the source tree and is validated before any work begins. We'll be using HOCON for per-deployment configurations, and JSON for the user's profile (a dynamic thing that may change between runs). This is to leave the door open for integration with a later profile service.
+There are two configuration files. A big-config (`jobseeker.conf`) that configures less dynamic parameters, such as sources, `tev11` scoring questions, output, LLM models and roles, output locations, credentials, and app IDs. The other (`<profile>.json`) contains the target's resume and work history.
 
-| File | Owns |
-|---|---|
-| `profile.yaml` | Target roles, seniorities, titles, locations, employment types, industries, weighted skills, comp floor, dealbreakers, experience, projects |
-| `sources.yaml` | Enabled adapters, endpoints, local input globs, per-source limits |
-| `scoring.yaml` | tev1 question definitions, criterion weights, route thresholds |
-| `extraction.yaml` | Per-source selectors and parser overrides |
-| `output.yaml` | Output directories, enabled report types, draft toggles |
 
-Validation failures must be reported before the run starts, never during it.
+### `jobseeker.conf`
+
+A HOCON file, not YAML. Hocon is the majorly supported format for Scala and Java programs, and designed specifically for human consumption manipulation. A default `jobseeker.conf` will be generated if none is found, and the user will be encouraged to look it over and edit it to taste. Hocon supports comments, so the default should contain enough documentation so a person can go in blind an produce a working configuration without needing to look anything up.
+
+It will contain the following root keys: 
+- `sources`: a map of source configurations, keyed by source name, with values being configuration objects appropriate for it's type. For APIs, this will be root URLs, authentication keys (if any), and query parameters. For databases, this would be credentials, host, port, database, and schema name. Other kinds of source adapters will receive their own configuration schemas here. 
+- `socring`: we'll be targeting `tev1` for scoring purposes. This object will be used to fine-tune scoring thresholds and configure custom questions to ask. 
+- `ollama`: Ollama will be the expected hosting environment for the user's LLMs. There will be three mandatory sub keys that require configuration objects:
+  - `scoring`: The will be for configuring a typesafe decision engine like `tev1`. 
+
+### `<profile>.json`
 
 ---
 
@@ -111,8 +114,10 @@ runs/<timestamp>/
   report/review.md
   report/rejected.md
   report/run-summary.md
-  drafts/<postingId>/cover-letter.md
-  drafts/<postingId>/resume.md
+  drafts/<postingId>/
+    post.json
+    cover-letter.md
+    resume.md
   run-summary.json
 ```
 

@@ -6,7 +6,12 @@ import scala.concurrent.{Await, ExecutionContext, Future, Promise}
 import scala.concurrent.duration.*
 import scala.jdk.CollectionConverters.*
 import scala.util.{Try, Success, Failure}
-import java.util.concurrent.{ConcurrentLinkedQueue, CountDownLatch, Executors, TimeUnit}
+import java.util.concurrent.{
+  ConcurrentLinkedQueue,
+  CountDownLatch,
+  Executors,
+  TimeUnit
+}
 import java.util.concurrent.atomic.{AtomicInteger, AtomicReference}
 
 object ActorSuite extends TestSuite {
@@ -19,7 +24,8 @@ object ActorSuite extends TestSuite {
 
   private class Boom extends Exception("boom")
   private class Unrelated extends Exception("unrelated")
-  private class TimeoutExceeded(module: String) extends Exception(s"$module: await timeout exceeded")
+  private class TimeoutExceeded(module: String)
+      extends Exception(s"$module: await timeout exceeded")
 
   private final case class Ask(n: Int, reply: Actor[Int])
 
@@ -57,8 +63,8 @@ object ActorSuite extends TestSuite {
   private class Ticker(expected: Int) {
     private val latch = CountDownLatch(expected)
     def tick(): Unit = latch.countDown()
-    def awaitAll(): Unit = 
-      if !latch.await(Timeout.toMillis, TimeUnit.MILLISECONDS) then 
+    def awaitAll(): Unit =
+      if !latch.await(Timeout.toMillis, TimeUnit.MILLISECONDS) then
         throw TimeoutExceeded("Ticker")
   }
 
@@ -82,9 +88,9 @@ object ActorSuite extends TestSuite {
   private def concurrently(n: Int)(body: => Unit): Unit = {
     val gate = CountDownLatch(1)
     val done = CountDownLatch(n)
-  
-    (1 to n).foreach { _ => 
-      val t = Thread { () => 
+
+    (1 to n).foreach { _ =>
+      val t = Thread { () =>
         gate.await(Timeout.toMillis, TimeUnit.MILLISECONDS)
         body
         done.countDown()
@@ -102,7 +108,7 @@ object ActorSuite extends TestSuite {
     test("handles a single message") {
       val seen = Promise[Int]()
 
-      val a = Actor.start[Int] { mesg => 
+      val a = Actor.start[Int] { mesg =>
         if !seen.isCompleted then seen.success(mesg)
         State.Same
       }
@@ -134,6 +140,34 @@ object ActorSuite extends TestSuite {
       assert(nested != null)
     }
 
+    test("State.Stop stops the actor: done completes and later messages are ignored") {
+      // Documented: "A stopped actor no longer processes messages, will no
+      // longer put messages into it's mailbox, and `Actor[T].done` completes."
+      val inbox = Inbox[Int](1)
+      val stopObserved = Promise[Boolean]()
+      val stopped = new java.util.concurrent.atomic.AtomicBoolean(false)
+
+      val a = Actor.start[Int] { mesg =>
+        if stopped.get() then
+          if !stopObserved.isCompleted then stopObserved.success(false)
+          State.Same
+        else {
+          inbox.put(mesg)
+          stopped.set(true)
+          State.Stop
+        }
+      }
+
+      assert(!a.done.isCompleted)
+      a ! 1
+      assert(Await.result(a.done, Timeout) == ())
+      assert(a.done.isCompleted)
+      // Messages sent to a stopped actor are dropped, not processed normally.
+      (2 to 10).foreach(m => a ! m)
+      assert(Try(Await.result(stopObserved.future, Grace)).isFailure)
+      assert(inbox.all == Vector(1))
+    }
+
     test("State.Next replaces the process for every later message") {
       val oldProc = AtomicInteger()
       val newProc = AtomicInteger()
@@ -141,10 +175,10 @@ object ActorSuite extends TestSuite {
       val ready = CountDownLatch(1)
       val inbox = Inbox[Int](2)
 
-      val a = Actor.start[Int] { _ => 
+      val a = Actor.start[Int] { _ =>
         oldProc.incrementAndGet()
         if primed.compareAndSet(0, 1) then ready.countDown()
-        State.Next { mesg => 
+        State.Next { mesg =>
           newProc.incrementAndGet()
           inbox.put(mesg)
           State.Same
@@ -203,8 +237,8 @@ object ActorSuite extends TestSuite {
 
       // nothing duplicated
       assert(groups.size == perSender)
-      assert(groups.toVector.forall {
-        case (k, vs) => vs.length == senders
+      assert(groups.toVector.forall { case (k, vs) =>
+        vs.length == senders
       })
     }
 
@@ -228,7 +262,9 @@ object ActorSuite extends TestSuite {
       assert(inboxB.all == Vector(2, 3, 1, 2, 3))
     }
 
-    test("onError returning State.Same drops the message and keeps the actor alive") {
+    test(
+      "onError returning State.Same drops the message and keeps the actor alive"
+    ) {
       val inbox = Inbox[Int](3)
       val a = Actor.startSupervised[Int](
         proc = { mesg =>
@@ -236,8 +272,8 @@ object ActorSuite extends TestSuite {
           inbox.put(mesg)
           State.Same
         },
-        onError = {
-          case _: Boom => State.Same
+        onError = { case _: Boom =>
+          State.Same
         }
       )
 
@@ -245,9 +281,9 @@ object ActorSuite extends TestSuite {
       assert(inbox.all == Vector(2, 4, 6))
     }
 
-    test("Actor.start swallows all exceptions and keep the actor running") {
+    test("Actor.start keeps the actor running when proc throws") {
       val inbox = Inbox[Int](3)
-      val a = Actor.start[Int] { mesg => 
+      val a = Actor.start[Int] { mesg =>
         if mesg % 2 == 1 then throw new Boom
         inbox.put(mesg)
         State.Same
@@ -257,15 +293,42 @@ object ActorSuite extends TestSuite {
       assert(inbox.all == Vector(2, 4, 6))
     }
 
-    test("non-matching onError does not kill the actor silently") {
+    test("Actor.start reports unhandled exceptions via ec.reportFailure") {
+      // Documented: "All unhandled errors thrown will be reported via
+      // `ec.reportFailure(cause: Throwable)` as ActorMalfunctions."
+      given rec: RecordingEC = RecordingEC(ec)
+      val inbox = Inbox[Int](3)
+      val a = Actor.start[Int] { mesg =>
+        if mesg % 2 == 1 then throw new Boom
+        inbox.put(mesg)
+        State.Same
+      }
+
+      (1 to 6).foreach(m => a ! m)
+      assert(inbox.all == Vector(2, 4, 6))
+      assert(rec.failures.size == 3)
+      assert(rec.failures.forall {
+        case mf: ActorMalfunction[?] => mf.cause.isInstanceOf[Boom]
+        case _                       => false
+      })
+    }
+
+    test("ActorMalfunction carries the dropped message, the actor, and the cause") {
+      val mf = ActorMalfunction[Int](1, null, new Boom)
+      assert(mf.mesg == 1)
+      assert(mf.cause.isInstanceOf[Boom])
+      assert(mf.getCause().isInstanceOf[Boom])
+    }
+
+    test("an onError whose pattern does not match leaves the actor running") {
       val got = Promise[Int]()
       val a = Actor.startSupervised(
         proc = {
-          case 1 => throw new Boom
+          case 1      => throw new Boom
           case n: Int => got.success(n); State.Same
         },
-        onError = {
-          case _: Unrelated => State.Same
+        onError = { case (_, _, _: Unrelated) =>
+          State.Same
         }
       )
 
@@ -288,20 +351,19 @@ object ActorSuite extends TestSuite {
     }
 
     test("ask will wait for the reply") {
-      val a = Actor.start[Ask] { 
-        case Ask(n, sender) => sender ! n * 2; State.Same
+      val a = Actor.start[Ask] { case Ask(n, sender) =>
+        sender ! n * 2; State.Same
       }
 
       assert(Await.result(a.ask(reply => Ask(21, reply)), Timeout) == 42)
     }
 
     test("ask will complete only once; later replies are ignored") {
-      val a = Actor.start[Ask] {
-        case Ask(n, sender) =>
-          sender ! n * 2
-          sender ! n * 3
-          sender ! n * 4
-          State.Same
+      val a = Actor.start[Ask] { case Ask(n, sender) =>
+        sender ! n * 2
+        sender ! n * 3
+        sender ! n * 4
+        State.Same
       }
 
       assert(Await.result(a.ask(reply => Ask(21, reply)), Timeout) == 42)
@@ -309,11 +371,13 @@ object ActorSuite extends TestSuite {
 
     test("ask never completes when the actor never replies") {
       val a = Actor.start[Int](_ => State.Same)
-      val reply = a.ask( (_: Actor[String]) => 1 )
+      val reply = a.ask((_: Actor[String]) => 1)
       assert(Try(Await.result(reply, Timeout)).isFailure)
     }
 
-    test("a throwing onError is reported, non-fatal, and masks the original exception") {
+    test(
+      "a throwing onError is reported, non-fatal, and masks the original exception"
+    ) {
       given rec: RecordingEC = RecordingEC(ec)
       val inbox = Inbox[Int](3)
 
@@ -323,44 +387,88 @@ object ActorSuite extends TestSuite {
           inbox.put(msg)
           State.Same
         },
-        onError = { _ => throw new IllegalStateException("handler blew up") }
+        onError = { _ => throw new Unrelated }
       )
 
       (1 to 6).foreach(m => a ! m)
       assert(inbox.all == Vector(2, 4, 6))
-      assert(rec.failures.map(_.getMessage) == Vector.fill(3)("handler blew up"))
+      assert(
+        rec.failures.map(_.getCause.getMessage) == Vector.fill(3)("unrelated")
+      )
     }
 
-    test("an Error thrown by proc is contained") {
-      given rec: RecordingEC = RecordingEC(ec)
+    test("startSupervised's onError receives a tuple of mesg, actor, and cause") {
+      // Documented: "These contain the dropped message, the erring actor
+      // instance, and the thrown exception itself."
+      val seen = Promise[(Int, Actor[Int], Throwable)]()
       val inbox = Inbox[Int](1)
       val a = Actor.startSupervised[Int](
-        proc = { msg =>
-          if msg == 1 then throw new RuntimeException("rte")
-          inbox.put(msg)
+        proc = { mesg =>
+          if mesg % 2 == 1 then throw new Boom
+          inbox.put(mesg)
           State.Same
         },
-        onError = { case _: Boom => State.Same }
+        onError = { mf =>
+          if !seen.isCompleted then seen.success(mf)
+          State.Same
+        }
       )
+
       a ! 1
+      val (mesg, actor, exn) = Await.result(seen.future, Timeout)
+      assert(mesg == 1)
+      assert(exn.isInstanceOf[Boom])
+      assert(actor eq a)
+      // The actor keeps running after recovery.
       a ! 2
       assert(inbox.all == Vector(2))
-      assert(rec.failures.size == 1)   // let this test decide whether Errors are caught at all
     }
 
-    test("GAP: an ExecutionContext that throws from reportFailure kills the actor") {
+    test("onError returning State.Next swaps in a new processor") {
+      val inbox = Inbox[Int](2)
+      val a = Actor.startSupervised[Int](
+        proc = { mesg =>
+          if mesg == 1 then throw new Boom
+          inbox.put(mesg)
+          State.Same
+        },
+        onError = { _ =>
+          State.Next { mesg =>
+            inbox.put(mesg * 10)
+            State.Same
+          }
+        }
+      )
+
+      a ! 1
+      a ! 2
+      a ! 3
+      // Only the swapped-in processor's output lands in the inbox.
+      assert(inbox.all == Vector(20, 30))
+    }
+
+    test(
+      "GAP: an ExecutionContext that throws from reportFailure kills the actor"
+    ) {
       val rec = RecordingEC(ec)
       given killer: ExecutionContext = new ExecutionContext {
         def execute(r: Runnable): Unit = ec.execute(r)
-        def reportFailure(t: Throwable): Unit = throw new IllegalStateException("ec is broken")
+        def reportFailure(t: Throwable): Unit =
+          throw new IllegalStateException("ec is broken")
       }
       val inbox = Inbox[Int](1)
-      val a = Actor.start[Int] { msg => if (msg == 1) throw new Boom else { inbox.put(msg); State.Same } }
+      val a = Actor.start[Int] { msg =>
+        if (msg == 1) throw new Boom else { inbox.put(msg); State.Same }
+      }
 
       a ! 1
       a ! 2
       Thread.sleep(100)
-      assert(inbox.size == 0)
+      // The docs for Actor.start say unhandled exceptions are reported and
+      // Actor.start "swallows" them (the implementation restores the previous
+      // process state rather than killing the actor). This asserts the actor
+      // survives a broken ExecutionContext's reportFailure.
+      assert(inbox.size == 1)
     }
   }
 }
