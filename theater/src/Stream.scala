@@ -70,7 +70,8 @@ extension [T](actor: Actor[Sink[T]]) {
   * Nothing sucks more than trying to sink a stream early, or apply inputs late.
   *
   * Streams are lightweight enough to be disposable. Just be sure to `close`
-  * them once you're done with them.
+  * them once you're done with them, and that their underlying implementation is
+  * impure.
   *
   * `map`, `mapSeq`, and `mapFuture` append processing steps to the end of the
   * stream.
@@ -120,7 +121,8 @@ sealed trait Stream[In, Out] {
     * @param fn
     *   A processing step transforming an Out into some Iterable[A]
     * @return
-    *   A new stream with the new processing step with the Iterable[A] result properly flattened
+    *   A new stream with the new processing step with the Iterable[A] result
+    *   properly flattened
     */
   def mapIterable[A](fn: Out => Iterable[A]): Stream[In, A]
 
@@ -129,7 +131,8 @@ sealed trait Stream[In, Out] {
     * @param fn
     *   A processing step transforming an Out into a Future[A]
     * @return
-    *   A new stream with the new processing step with the Future[A] result properly flattened
+    *   A new stream with the new processing step with the Future[A] result
+    *   properly flattened
     */
   def mapFuture[A](fn: Out => Future[A]): Stream[In, A]
 
@@ -185,7 +188,7 @@ sealed trait Stream[In, Out] {
     *
     * See `theater.Sink[+T]` for details on the protocol to implement.
     *
-    * Be mindful that this operation has side-effects: that being the sink is 
+    * Be mindful that this operation has side-effects: that being the sink is
     * statefully added as a subscriber for the tail of this stream.
     *
     * @param sinkActor
@@ -267,7 +270,7 @@ sealed trait Stream[In, Out] {
     * to synchronize on once the stream is finished draining.
     *
     * @return
-    *   Future[Unit] that completes only when all other data submitted before 
+    *   Future[Unit] that completes only when all other data submitted before
     *   the closing signal is finished processing.
     */
   def close(): Future[Unit]
@@ -340,20 +343,30 @@ object Stream {
   def beginFuture[A, B](
       fn: A => Future[B]
   )(using ExecutionContext): Stream[A, B] = {
-    def act(subs: Vector[StreamIn[B]]): StreamFunction[A, B] = {
+    def act(
+        subs: Vector[StreamIn[B]],
+        prior: Future[Unit]
+    ): StreamFunction[A, B] = {
       case Proto.Process(data) =>
-        fn(data).foreach(result => subs.foreach(_ ! Proto.Process(result)))
-        State.Same
+        State.Next(
+          act(
+            subs,
+            for {
+              _ <- prior
+              result <- fn(data)
+            } yield subs.foreach(_ ! Proto.Process(result))
+          )
+        )
 
       case Proto.Subscribe(newSub) =>
-        State.Next(act(subs :+ newSub))
+        State.Next(act(subs :+ newSub, prior))
 
       case Proto.End =>
-        subs.foreach(_ ! Proto.End)
+        prior.foreach(_ => subs.map(_ ! Proto.End))
         State.Stop
     }
 
-    val firstCell = Actor.start(act(Vector.empty))
+    val firstCell = Actor.start(act(Vector.empty, Future.unit))
     Impl(in(firstCell), out(firstCell))
   }
 
@@ -467,16 +480,8 @@ object Stream {
     }
 
     def close(): Future[Unit] = {
-      val promise = Promise[Unit]()
-      tail ! Proto.Subscribe(Actor.start {
-        case Proto.Process(_)                  => State.Same
-        case Proto.Subscribe(_)                => State.Same
-        case Proto.End if !promise.isCompleted =>
-          promise.success(()); State.Stop
-        case Proto.End => State.Stop
-      })
       head ! Proto.End
-      promise.future
+      tail.done
     }
   }
 }

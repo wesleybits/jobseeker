@@ -140,7 +140,9 @@ object ActorSuite extends TestSuite {
       assert(nested != null)
     }
 
-    test("State.Stop stops the actor: done completes and later messages are ignored") {
+    test(
+      "State.Stop stops the actor: done completes and later messages are ignored"
+    ) {
       // Documented: "A stopped actor no longer processes messages, will no
       // longer put messages into it's mailbox, and `Actor[T].done` completes."
       val inbox = Inbox[Int](1)
@@ -313,7 +315,9 @@ object ActorSuite extends TestSuite {
       })
     }
 
-    test("ActorMalfunction carries the dropped message, the actor, and the cause") {
+    test(
+      "ActorMalfunction carries the dropped message, the actor, and the cause"
+    ) {
       val mf = ActorMalfunction[Int](1, null, new Boom)
       assert(mf.mesg == 1)
       assert(mf.cause.isInstanceOf[Boom])
@@ -397,7 +401,9 @@ object ActorSuite extends TestSuite {
       )
     }
 
-    test("startSupervised's onError receives a tuple of mesg, actor, and cause") {
+    test(
+      "startSupervised's onError receives a tuple of mesg, actor, and cause"
+    ) {
       // Documented: "These contain the dropped message, the erring actor
       // instance, and the thrown exception itself."
       val seen = Promise[(Int, Actor[Int], Throwable)]()

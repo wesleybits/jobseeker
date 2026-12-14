@@ -182,7 +182,7 @@ object Actor {
     *   A running and ready-to-go Actor[T]
     */
   def start[T](proc: ActorFunction[T])(using ec: ExecutionContext): Actor[T] =
-    startSupervised(proc, { case (_, _, exn: Throwable) => throw exn})
+    startSupervised(proc, { case (_, _, exn: Throwable) => throw exn })
 
   /** Create a running actor with a custom exception recovery function.
     *
@@ -213,12 +213,13 @@ object Actor {
               case exn: Throwable if onError.isDefinedAt((mesg, this, exn)) =>
                 onError((mesg, this, exn))
             }
+
             result match {
               case Success(State.Same) =>
                 proc
 
               case Success(State.Stop) =>
-                finishPromise.success(())
+                if !finishPromise.isCompleted then finishPromise.success(())
                 (_ => State.Same)
 
               case Success(State.Next(nextProc)) =>
