@@ -16,7 +16,7 @@ import java.util.concurrent.atomic.{AtomicInteger, AtomicReference}
 
 object ActorSuite extends TestSuite {
   given ec: ExecutionContext = ExecutionContext.fromExecutorService(
-    Executors.newFixedThreadPool(4)
+    Executors.newFixedThreadPool(8)
   )
 
   private val Timeout = 5.seconds
@@ -104,7 +104,7 @@ object ActorSuite extends TestSuite {
       throw TimeoutExceeded("concurrently(n)(body)")
   }
 
-  def tests = TestSuite {
+  def tests = Tests {
     test("handles a single message") {
       val seen = Promise[Int]()
 

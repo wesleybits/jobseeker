@@ -15,7 +15,7 @@ import java.util.concurrent.{
 
 object StreamSuite extends TestSuite {
   given ec: ExecutionContext = ExecutionContext.fromExecutorService(
-    Executors.newFixedThreadPool(4)
+    Executors.newFixedThreadPool(8)
   )
 
   private val Timeout = 5.seconds
@@ -38,7 +38,7 @@ object StreamSuite extends TestSuite {
     def all: Vector[A] = {
       awaitClosed()
       // Give any in-flight processing a moment to fully drain.
-      Thread.sleep(Grace.toMillis)
+      // Thread.sleep(Grace.toMillis)
       q.asScala.toVector
     }
 
@@ -70,23 +70,17 @@ object StreamSuite extends TestSuite {
     (a, inbox)
   }
 
-  def tests = TestSuite {
+  def tests = Tests {
     // ---------------------------------------------------------------
     // Stream.begin / apply / close
     // ---------------------------------------------------------------
 
     test("begin + apply single element produces the mapped output") {
-      println("starting stream")
       val s = Stream.begin[Int, Int](_ * 2)
-      println("creating sink with inbox")
       val (fn, inbox) = collectingInbox[Int]()
-      println("registering sink")
       s.sink(fn)
-      println("feeding single value to stream")
       s(1)
-      println("closing stream")
       s.close()
-      println("checking inbox")
       assert(inbox.all == Vector(2))
     }
 
@@ -323,11 +317,11 @@ object StreamSuite extends TestSuite {
       val (sinkActor, inbox) = collectingActor[Int]()
       s.sink(sinkActor)
       s(2)
-      val whenDone = s.close()
+      s.close()
       assert(inbox.all == Vector(4))
-      assert(Await.result(whenDone, Timeout) == ())
+      assert(Await.result(s.close(), Timeout) == ())
       // The sink actor stopped upon Sink.Closed, but let's wait a tiny bit for it, though
-      // because it may _just_ be getting the signal.
+      // because it may _just_ be getting the signal right now.
       assert(Await.result(sinkActor.done, Grace) == ())
     }
 
@@ -388,9 +382,8 @@ object StreamSuite extends TestSuite {
           State.Same
       })
       s(List(1, 2, 3))
-      s.close()
+      Await.ready(s.close(), Timeout)
       assert(eventsLatch.await(Timeout.toMillis, TimeUnit.MILLISECONDS))
-      Thread.sleep(Grace.toMillis)
       assert(
         events.asScala.toVector == Vector(
           "item:1",
@@ -414,7 +407,6 @@ object StreamSuite extends TestSuite {
       // Feeding after close: the docs say a closed stream is "effectively
       // useless" and produces no further output.
       Try(s(2))
-      s.close()
       Thread.sleep(Grace.toMillis)
       assert(inbox.size == sizeBefore)
     }
@@ -473,8 +465,6 @@ object StreamSuite extends TestSuite {
       src.fanOutTo_nonClosing(dst)
       src(1)
       src.close()
-      // Data must still flow through:
-      Thread.sleep(Grace.toMillis)
       // The close signal must NOT have propagated to dst's sink.
       assert(!closeSeen.await(Grace.toMillis, TimeUnit.MILLISECONDS))
     }
@@ -509,10 +499,10 @@ object StreamSuite extends TestSuite {
       val b = Stream.begin[Int, Int](identity)
       val closes = CountDownLatch(1)
       val dst = Stream.begin[Int, Int](identity)
-      dst.sink({
+      dst.sink {
         case Sink.Item(_) => State.Same
         case Sink.Closed  => closes.countDown(); State.Same
-      })
+      }
       dst.fanInFrom(a, b)
       a.close() // only one of two inputs closed: no close signal yet
       assert(!closes.await(Grace.toMillis, TimeUnit.MILLISECONDS))

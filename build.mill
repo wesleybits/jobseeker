@@ -1,6 +1,7 @@
 package build
 
 import mill.*, scalalib.*
+import mill.api.Task.Simple
 
 object variables {
   val ScalaVersion = "3.4.2"
@@ -8,13 +9,17 @@ object variables {
 
 object jobseeker extends ScalaModule {
   def scalaVersion = variables.ScalaVersion
+  def scalacOptions = Seq("-deprecation")
 }
 
 object theater extends ScalaModule {
   def scalaVersion = variables.ScalaVersion
+  def scalacOptions = Seq("-deprecation")
 
   object test extends ScalaTests, TestModule.Utest {
     def utestVersion = "0.8.9"
-    def testParallelism = true
+    def testParallelism = false
+    def scalacOptions = Seq("-deprecation")
+    def javaOptions = Seq("-XX:StartFlightRecording=filename=tests-profile.jfr")
   }
 }
