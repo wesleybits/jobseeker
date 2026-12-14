@@ -1,0 +1,20 @@
+package build
+
+import mill.*, scalalib.*
+
+object variables {
+  val ScalaVersion = "3.4.2"
+}
+
+object jobseeker extends ScalaModule {
+  def scalaVersion = variables.ScalaVersion
+}
+
+object theater extends ScalaModule {
+  def scalaVersion = variables.ScalaVersion
+
+  object test extends ScalaTests, TestModule.Utest {
+    def utestVersion = "0.8.9"
+    def testParallelism = true
+  }
+}
