@@ -80,18 +80,18 @@ case class Job(
     title: String,
     description: String,
     created: String,
-    redirect_url: Option[String],
-    adref: Option[String],
-    latitude: Option[Double],
-    longitude: Option[Double],
-    location: Option[Location],
-    category: Option[Category],
-    company: Option[Company],
-    salary_min: Option[Double],
-    salary_max: Option[Double],
-    salary_is_predicted: Option[SalaryPredicted],
-    contract_time: Option[ContractTime],
-    contract_type: Option[ContractType]
+    redirect_url: Option[String] = None,
+    adref: Option[String] = None,
+    latitude: Option[Double] = None,
+    longitude: Option[Double] = None,
+    location: Option[Location] = None,
+    category: Option[Category] = None,
+    company: Option[Company] = None,
+    salary_min: Option[Double] = None,
+    salary_max: Option[Double] = None,
+    salary_is_predicted: Option[SalaryPredicted] = None,
+    contract_time: Option[ContractTime] = None,
+    contract_type: Option[ContractType] = None
 ) derives ReadWriter
 
 /** A location description attached to a job. Corresponds to
@@ -121,7 +121,7 @@ case class Location(
   */
 case class Company(
     display_name: Option[String],
-    canonical_name: Option[String]
+    cannonical_name: Option[String] = None
 ) derives ReadWriter
 
 /** Whether Adzuna predicted a job's salary via their Jobsworth tool. Models the

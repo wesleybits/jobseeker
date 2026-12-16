@@ -197,15 +197,15 @@ object Actor:
       private def report(mesg: T, cause: Throwable): Unit =
         Try:
           ec.reportFailure(cause)
-        .match
-          case Success(_) => ()
-          case Failure(exn) =>
+        .recover:
+          case exn =>
             System.err.println(s"Exception thrown from ExecutionContext ${ec.getClass.getSimpleName}.reportFailure")
             System.err.println("Exception thrown:")
             exn.printStackTrace(System.err)
             System.err.println("ActorMalfunction reported:")
             cause.printStackTrace(System.err)
             System.err.println(s"Discarding message ${mesg}; restoring actor state...")
+        .get
 
       private def next(mesg: T)(proc: ActorFunction[T]): ActorFunction[T] =
         Try:

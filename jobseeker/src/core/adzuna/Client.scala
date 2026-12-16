@@ -180,6 +180,7 @@ object Client:
       read(body) match
         case Success(result) => Right(result)
         case Failure(reason) =>
+          reason.printStackTrace()
           Left(
             ApiError(
               exception = s"000: throw",
