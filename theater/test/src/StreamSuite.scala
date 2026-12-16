@@ -13,7 +13,7 @@ import java.util.concurrent.{
   TimeUnit
 }
 
-object StreamSuite extends TestSuite {
+object StreamSuite extends TestSuite:
   given ec: ExecutionContext = ExecutionContext.fromExecutorService(
     Executors.newFixedThreadPool(8)
   )
@@ -25,7 +25,7 @@ object StreamSuite extends TestSuite {
       extends Exception(s"$module: await timeout exceeded")
 
   // Minimal inbox, modeled on ActorSuite's helpers.
-  private class Inbox[A] {
+  private class Inbox[A]:
     private val q = ConcurrentLinkedQueue[A]()
     private val closedLatch = CountDownLatch(1)
 
@@ -35,12 +35,11 @@ object StreamSuite extends TestSuite {
       if !closedLatch.await(Timeout.toMillis, TimeUnit.MILLISECONDS) then
         throw TimeoutExceeded("Inbox")
 
-    def all: Vector[A] = {
+    def all: Vector[A] =
       awaitClosed()
       // Give any in-flight processing a moment to fully drain.
       // Thread.sleep(Grace.toMillis)
       q.asScala.toVector
-    }
 
     def size: Int = q.size()
 
@@ -48,43 +47,37 @@ object StreamSuite extends TestSuite {
 
     override def toString: String =
       s"${getClass.getName}(${q.asScala.toVector.mkString(", ")})"
-  }
 
   // A function-style sink that records items and signals close.
-  private def collectingInbox[A](): (Sink[A] => Any, Inbox[A]) = {
+  private def collectingInbox[A](): (Sink[A] => Any, Inbox[A]) =
     val inbox = Inbox[A]()
-    val fn: Sink[A] => Any = {
+    val fn: Sink[A] => Any =
       case Sink.Item(a) => inbox.put(a)
       case Sink.Closed  => inbox.putClosed()
-    }
     (fn, inbox)
-  }
 
   // An actor-style sink that records items and signals close.
-  private def collectingActor[A](): (Actor[Sink[A]], Inbox[A]) = {
+  private def collectingActor[A](): (Actor[Sink[A]], Inbox[A]) =
     val inbox = Inbox[A]()
-    val a = Actor.start[Sink[A]] {
+    val a = Actor.start[Sink[A]]:
       case Sink.Item(a) => inbox.put(a); State.Same
       case Sink.Closed  => inbox.putClosed(); State.Stop
-    }
     (a, inbox)
-  }
 
-  def tests = Tests {
+  def tests = Tests:
     // ---------------------------------------------------------------
     // Stream.begin / apply / close
     // ---------------------------------------------------------------
 
-    test("begin + apply single element produces the mapped output") {
+    test("begin + apply single element produces the mapped output"):
       val s = Stream.begin[Int, Int](_ * 2)
       val (fn, inbox) = collectingInbox[Int]()
       s.sink(fn)
       s(1)
       s.close()
       assert(inbox.all == Vector(2))
-    }
 
-    test("apply(Iterable) feeds the stream a collection") {
+    test("apply(Iterable) feeds the stream a collection"):
       // Documented: "Streams either accept single elements, or iterable
       // collections of elements."
       val s = Stream.begin[Int, Int](_ * 2)
@@ -93,11 +86,8 @@ object StreamSuite extends TestSuite {
       s(List(1, 2, 3))
       s.close()
       assert(inbox.all == Vector(2, 4, 6))
-    }
 
-    test(
-      "begin streams preserve per-element processing order through a single step"
-    ) {
+    test("begin streams preserve per-element processing order through a single step"):
       // A single actor per step guarantees per-element ordering within a step.
       val s = Stream.begin[Int, Int](_ + 1)
       val (fn, inbox) = collectingInbox[Int]()
@@ -106,22 +96,20 @@ object StreamSuite extends TestSuite {
       // Await close by closing the stream and observing the closed signal.
       s.close()
       assert(inbox.all == (2 to 101).toVector)
-    }
 
     // ---------------------------------------------------------------
     // map / mapIterable / mapFuture append processing steps
     // ---------------------------------------------------------------
 
-    test("map appends a processing step to the end of the stream") {
+    test("map appends a processing step to the end of the stream"):
       val s = Stream.begin[Int, Int](_ + 1).map(_ * 2)
       val (fn, inbox) = collectingInbox[Int]()
       s.sink(fn)
       s(1)
       s.close()
       assert(inbox.all == Vector(4))
-    }
 
-    test("mapIterable flattens the Iterable result of the step") {
+    test("mapIterable flattens the Iterable result of the step"):
       // Documented: "with the Iterable[A] result properly flattened"
       val s = Stream.begin[Int, Int](_ + 1).mapIterable(_ => List(1, 2, 3))
       val (fn, inbox) = collectingInbox[Int]()
@@ -129,18 +117,16 @@ object StreamSuite extends TestSuite {
       s(List(1, 2))
       s.close()
       assert(inbox.all == Vector(1, 2, 3, 1, 2, 3))
-    }
 
-    test("mapIterable works with Vector, Set, and other Iterable subtypes") {
+    test("mapIterable works with Vector, Set, and other Iterable subtypes"):
       val s = Stream.beginIterable[Int, Int](_ => List(1, 2))
       val (fn, inbox) = collectingInbox[Int]()
       s.sink(fn)
       s(0)
       s.close()
       assert(inbox.all == Vector(1, 2))
-    }
 
-    test("mapFuture flattens the Future result of the step") {
+    test("mapFuture flattens the Future result of the step"):
       // Documented: "with the Future[A] result properly flattened"
       val s = Stream.begin[Int, Int](_ + 1).mapFuture(n => Future(n * 2))
       val (fn, inbox) = collectingInbox[Int]()
@@ -148,9 +134,8 @@ object StreamSuite extends TestSuite {
       s(1)
       s.close()
       assert(inbox.all == Vector(4))
-    }
 
-    test("chained map steps compose in order") {
+    test("chained map steps compose in order"):
       val s = Stream
         .begin[Int, Int](_ + 1)
         .map(_ * 2)
@@ -161,13 +146,12 @@ object StreamSuite extends TestSuite {
       s.close()
       // ((1 + 1) * 2) + 3 = 7
       assert(inbox.all == Vector(7))
-    }
 
     // ---------------------------------------------------------------
     // unmap / unmapIterable / unmapFuture prepend processing steps
     // ---------------------------------------------------------------
 
-    test("unmap prepends a processing step to the head of the stream") {
+    test("unmap prepends a processing step to the head of the stream"):
       val s = Stream.begin[Int, Int](_ * 2).unmap((n: Int) => n + 1)
       val (fn, inbox) = collectingInbox[Int]()
       s.sink(fn)
@@ -175,9 +159,8 @@ object StreamSuite extends TestSuite {
       s.close()
       // head: n + 1 => 2; tail: n * 2 => 4
       assert(inbox.all == Vector(4))
-    }
 
-    test("unmapIterable flattens the Iterable head step") {
+    test("unmapIterable flattens the Iterable head step"):
       // Documented: "the flattened processing step as the new head"
       val s = Stream
         .begin[Int, Int](_ + 1)
@@ -188,9 +171,8 @@ object StreamSuite extends TestSuite {
       s.close()
       // head duplicates each element, tail adds 1
       assert(inbox.all == Vector(2, 2))
-    }
 
-    test("unmapFuture flattens the Future head step") {
+    test("unmapFuture flattens the Future head step"):
       val s = Stream
         .begin[Int, Int](_ * 2)
         .unmapFuture[Int](n => Future(n + 1))
@@ -200,9 +182,8 @@ object StreamSuite extends TestSuite {
       s.close()
       // head: 1 + 1 = 2; tail: 2 * 2 = 4
       assert(inbox.all == Vector(4))
-    }
 
-    test("mixed map/unmap chain applies steps outside-in in order") {
+    test("mixed map/unmap chain applies steps outside-in in order"):
       val s = Stream
         .begin[Int, Int](_ + 1) // 1 -> 2
         .map(_ * 10) // 2 -> 20
@@ -216,37 +197,32 @@ object StreamSuite extends TestSuite {
       s.close()
       // 10(1 + 5 + 1) + 3 = 73
       assert(inbox.all == Vector(73))
-    }
 
     // ---------------------------------------------------------------
     // beginIterable / beginFuture
     // ---------------------------------------------------------------
 
-    test(
-      "beginIterable creates a stream whose first step returns an Iterable"
-    ) {
+    test("beginIterable creates a stream whose first step returns an Iterable"):
       val s = Stream.beginIterable[Int, String](_ => List("a", "b"))
       val (fn, inbox) = collectingInbox[String]()
       s.sink(fn)
       s(List(1, 2))
       s.close()
       assert(inbox.all == Vector("a", "b", "a", "b"))
-    }
 
-    test("beginFuture creates a stream whose first step returns a Future") {
+    test("beginFuture creates a stream whose first step returns a Future"):
       val s = Stream.beginFuture[Int, Int](n => Future(n * 10))
       val (fn, inbox) = collectingInbox[Int]()
       s.sink(fn)
       s(4)
       s.close()
       assert(inbox.all == Vector(40))
-    }
 
     // ---------------------------------------------------------------
     // append / ++
     // ---------------------------------------------------------------
 
-    test("append connects two streams end-to-end") {
+    test("append connects two streams end-to-end"):
       val head = Stream.begin[Int, Int](_ + 1)
       val tail = Stream.begin[Int, Int](_ * 2)
       val s = head.append(tail)
@@ -256,9 +232,8 @@ object StreamSuite extends TestSuite {
       // head: 1 + 1 = 2; tail: 2 * 2 = 4
       s.close()
       assert(inbox.all == Vector(4))
-    }
 
-    test("++ is an alias for append") {
+    test("++ is an alias for append"):
       val head = Stream.begin[Int, Int](_ + 1)
       val tail = Stream.begin[Int, Int](_ * 2)
       val s = head ++ tail
@@ -267,9 +242,8 @@ object StreamSuite extends TestSuite {
       s(1)
       s.close()
       assert(inbox.all == Vector(4))
-    }
 
-    test("append chains three streams in sequence") {
+    test("append chains three streams in sequence"):
       val a = Stream.begin[Int, Int](_ + 1)
       val b = Stream.begin[Int, Int](_ * 2)
       val c = Stream.begin[Int, Int](_ - 3)
@@ -280,39 +254,34 @@ object StreamSuite extends TestSuite {
       s.close()
       // 1 + 1 = 2 -> 2 * 2 = 4 -> 4 - 3 = 1
       assert(inbox.all == Vector(1))
-    }
 
     // ---------------------------------------------------------------
     // sink(fn) / sink(actor) and the Sink protocol
     // ---------------------------------------------------------------
 
-    test("sink(fn) receives Sink.Item for each output") {
+    test("sink(fn) receives Sink.Item for each output"):
       val s = Stream.begin[Int, Int](identity)
       val seen = ConcurrentLinkedQueue[Int]()
-      s.sink {
+      s.sink:
         case Sink.Item(n) => seen.add(n); State.Same
         case Sink.Closed  => State.Stop
-      }
       s(List(1, 2, 3))
       Await.ready(s.close(), Timeout)
       assert(seen.asScala.toVector == Vector(1, 2, 3))
-    }
 
-    test("sink(fn) receives exactly one Sink.Closed after close") {
+    test("sink(fn) receives exactly one Sink.Closed after close"):
       // Documented: "Closing a stream will allow it to fully drain. This will
       // also signal to your sinks that processing is finished."
       val s = Stream.begin[Int, Int](_ + 1)
       val closes = CountDownLatch(1)
-      s.sink {
+      s.sink:
         case Sink.Item(_) => State.Same
         case Sink.Closed  => closes.countDown(); State.Same
-      }
       s(1)
       s.close()
       assert(closes.await(Timeout.toMillis, TimeUnit.MILLISECONDS))
-    }
 
-    test("sink(actor) delivers the Sink protocol to an Actor[Sink[T]]") {
+    test("sink(actor) delivers the Sink protocol to an Actor[Sink[T]]"):
       val s = Stream.begin[Int, Int](_ * 2)
       val (sinkActor, inbox) = collectingActor[Int]()
       s.sink(sinkActor)
@@ -323,9 +292,8 @@ object StreamSuite extends TestSuite {
       // The sink actor stopped upon Sink.Closed, but let's wait a tiny bit for it, though
       // because it may _just_ be getting the signal right now.
       assert(Await.result(sinkActor.done, Grace) == ())
-    }
 
-    test("sinks added midstream see outputs from that point onward") {
+    test("sinks added midstream see outputs from that point onward"):
       // Documented: "Sinks may be applied midstream, and will not effect
       // downstream results, if any."
       val s = Stream.begin[Int, Int](_ + 1) // step 1
@@ -336,9 +304,8 @@ object StreamSuite extends TestSuite {
       s(1)
       s.close()
       assert(tailInbox.all == Vector(4))
-    }
 
-    test("multiple sinks all receive every output") {
+    test("multiple sinks all receive every output"):
       val s = Stream.begin[Int, Int](_ + 1)
       val (fn1, inbox1) = collectingInbox[Int]()
       val (fn2, inbox2) = collectingInbox[Int]()
@@ -348,13 +315,12 @@ object StreamSuite extends TestSuite {
       s.close()
       assert(inbox1.all == Vector(2))
       assert(inbox2.all == Vector(2))
-    }
 
     // ---------------------------------------------------------------
     // apply on closed streams / close semantics
     // ---------------------------------------------------------------
 
-    test("close returns a Future[Unit] that completes after draining") {
+    test("close returns a Future[Unit] that completes after draining"):
       val s = Stream.begin[Int, Int](_ + 1)
       val (fn, inbox) = collectingInbox[Int]()
       s.sink(fn)
@@ -363,15 +329,14 @@ object StreamSuite extends TestSuite {
       assert(Await.result(done, Timeout) == ())
       // All data submitted before the close signal is fully processed:
       assert(inbox.all == Vector(2, 3, 4))
-    }
 
-    test("close delivers Sink.Closed to sinks after all prior data") {
+    test("close delivers Sink.Closed to sinks after all prior data"):
       // Documented (Sink.Closed): "the stream has been closed, and no further
       // data will be provided."
       val s = Stream.begin[Int, Int](identity)
       val events = ConcurrentLinkedQueue[String]()
       val eventsLatch = CountDownLatch(4)
-      s.sink({
+      s.sink:
         case Sink.Item(n) =>
           events.add(s"item:$n")
           eventsLatch.countDown()
@@ -380,7 +345,6 @@ object StreamSuite extends TestSuite {
           events.add("closed")
           eventsLatch.countDown()
           State.Same
-      })
       s(List(1, 2, 3))
       Await.ready(s.close(), Timeout)
       assert(eventsLatch.await(Timeout.toMillis, TimeUnit.MILLISECONDS))
@@ -392,9 +356,8 @@ object StreamSuite extends TestSuite {
           "closed"
         )
       )
-    }
 
-    test("after close, further output is not produced") {
+    test("after close, further output is not produced"):
       // Documented: "Once closed, a stream will not produce any further
       // output."
       val s = Stream.begin[Int, Int](_ + 1)
@@ -409,21 +372,19 @@ object StreamSuite extends TestSuite {
       Try(s(2))
       Thread.sleep(Grace.toMillis)
       assert(inbox.size == sizeBefore)
-    }
 
-    test("close is idempotent: multiple closes complete the returned futures") {
+    test("close is idempotent: multiple closes complete the returned futures"):
       val s = Stream.begin[Int, Int](identity)
       val f1 = s.close()
       val f2 = s.close()
       assert(Await.result(f1, Timeout) == ())
       assert(Await.result(f2, Timeout) == ())
-    }
 
     // ---------------------------------------------------------------
     // fanOutTo / fanOutTo_nonClosing
     // ---------------------------------------------------------------
 
-    test("fanOutTo routes outputs to multiple downstream streams") {
+    test("fanOutTo routes outputs to multiple downstream streams"):
       // Documented: "Automatically route outputs from this stream to a
       // collection of other streams."
       val src = Stream.begin[Int, Int](_ + 1)
@@ -439,9 +400,8 @@ object StreamSuite extends TestSuite {
       // src: 1 + 1 = 2 -> dst1: 4; dst2: 6
       assert(inbox1.all == Vector(4))
       assert(inbox2.all == Vector(6))
-    }
 
-    test("fanOutTo propagates closing signals to downstream streams") {
+    test("fanOutTo propagates closing signals to downstream streams"):
       // Documented: "This will also automatically route closing signals once
       // this stream is closed and fully drained."
       val src = Stream.begin[Int, Int](identity)
@@ -452,28 +412,25 @@ object StreamSuite extends TestSuite {
       src(5)
       src.close()
       assert(inbox.all == Vector(10))
-    }
 
-    test("fanOutTo_nonClosing routes data but not closing signals") {
+    test("fanOutTo_nonClosing routes data but not closing signals"):
       val src = Stream.begin[Int, Int](identity)
       val dst = Stream.begin[Int, Int](_ * 2)
       val closeSeen = CountDownLatch(1)
-      dst.sink({
+      dst.sink:
         case Sink.Item(_) => State.Same
         case Sink.Closed  => closeSeen.countDown(); State.Same
-      })
       src.fanOutTo_nonClosing(dst)
       src(1)
       src.close()
       // The close signal must NOT have propagated to dst's sink.
       assert(!closeSeen.await(Grace.toMillis, TimeUnit.MILLISECONDS))
-    }
 
     // ---------------------------------------------------------------
     // fanInFrom (member) / fanInFrom (extension) / fanInFrom_nonClosing
     // ---------------------------------------------------------------
 
-    test("fanInFrom feeds multiple input streams into this stream") {
+    test("fanInFrom feeds multiple input streams into this stream"):
       // Documented: "Fan inputs into this stream from a number of others."
       val a = Stream.begin[Int, Int](_ + 1)
       val b = Stream.begin[Int, Int](_ + 10)
@@ -490,27 +447,24 @@ object StreamSuite extends TestSuite {
       assert(received.size == 2)
       assert(received.contains(4))
       assert(received.contains(40))
-    }
 
-    test("fanInFrom propagates closing only after all inputs are closed") {
+    test("fanInFrom propagates closing only after all inputs are closed"):
       // Documented (Sink.Closed): "the `Sink.Closed` signal is only
       // propagated after all streams have been drained and closed."
       val a = Stream.begin[Int, Int](identity)
       val b = Stream.begin[Int, Int](identity)
       val closes = CountDownLatch(1)
       val dst = Stream.begin[Int, Int](identity)
-      dst.sink {
+      dst.sink:
         case Sink.Item(_) => State.Same
         case Sink.Closed  => closes.countDown(); State.Same
-      }
       dst.fanInFrom(a, b)
       a.close() // only one of two inputs closed: no close signal yet
       assert(!closes.await(Grace.toMillis, TimeUnit.MILLISECONDS))
       b.close()
       assert(closes.await(Timeout.toMillis, TimeUnit.MILLISECONDS))
-    }
 
-    test("fanInFrom_nonClosing does not propagate closing signals") {
+    test("fanInFrom_nonClosing does not propagate closing signals"):
       val a = Stream.begin[Int, Int](identity)
       val b = Stream.begin[Int, Int](identity)
       val closes = CountDownLatch(1)
@@ -525,11 +479,8 @@ object StreamSuite extends TestSuite {
       // Data was fed? No data was fed here; the key assertion is that
       // closing an input never closes dst.
       assert(!closes.await(Grace.toMillis, TimeUnit.MILLISECONDS))
-    }
 
-    test(
-      "extension fanInFrom feeds a collection of streams into an Actor[Sink[T]]"
-    ) {
+    test("extension fanInFrom feeds a collection of streams into an Actor[Sink[T]]"):
       // Documented (extension): "Fan-in operator: Feeds outputs from a
       // collection of streams into a single sink. ... The `Sink.Closed`
       // signal is only propagated after all streams have been drained and
@@ -551,9 +502,8 @@ object StreamSuite extends TestSuite {
       // Close signal arrives after all streams drain.
       assert(Await.result(sinkActor.done, Timeout) == ())
       assert(sinkActor.done.isCompleted)
-    }
 
-    test("extension fanInFrom handles a single input stream") {
+    test("extension fanInFrom handles a single input stream"):
       val s = Stream.begin[Int, Int](_ * 2)
       val (sinkActor, inbox) = collectingActor[Int]()
       sinkActor.fanInFrom(s)
@@ -561,13 +511,12 @@ object StreamSuite extends TestSuite {
       s.close()
       assert(inbox.all == Vector(42))
       assert(Await.result(sinkActor.done, Timeout) == ())
-    }
 
     // ---------------------------------------------------------------
     // General documented properties
     // ---------------------------------------------------------------
 
-    test("every processing step is wrapped in its own actor (concurrency)") {
+    test("every processing step is wrapped in its own actor (concurrency)"):
       // Documented: "Every processing step is wrapped in it's own Actor to
       // ensure that every step can run concurrently."
       // We can only observe this indirectly: a slow step must not prevent
@@ -579,9 +528,8 @@ object StreamSuite extends TestSuite {
       fast(List.fill(10)(1))
       fast.close()
       assert(inbox.all == Vector.fill(10)(2))
-    }
 
-    test("streams are disposable: independent streams share no state") {
+    test("streams are disposable: independent streams share no state"):
       // Documented: "Streams are lightweight enough to be disposable."
       val s1 = Stream.begin[Int, Int](_ + 1)
       val s2 = Stream.begin[Int, Int](_ * 10)
@@ -595,6 +543,3 @@ object StreamSuite extends TestSuite {
       s2.close()
       assert(inbox1.all == Vector(2))
       assert(inbox2.all == Vector(10))
-    }
-  }
-}

@@ -21,19 +21,19 @@ type ActorErrorRecovery[T] = PartialFunction[(T, Actor[T], Throwable), State[T]]
   *
   * T is contravarient, as this models
   */
-enum State[-T] {
+enum State[-T]:
 
   /** Indicates no state change; a valid loop back to the current ActorFunction.
     */
   case Same extends State[Any]
 
-  /** Indicates that we shall stop the actor. A stopped actor no longer
+  /** Indicates that we should stop the actor. A stopped actor no longer
     * processes messages, will no longer put messages into it's mailbox, and
     * `Actor[T].done: Future[Unit]` completes.
     */
   case Stop extends State[Any]
 
-  /** Indicated a state change. The new state is an ActorFunction[T] where T is
+  /** Indicates a state change. The new state is an ActorFunction[T] where T is
     * the same input type the current ActorFunction accepts, and the new
     * processor must always evaluate to a State[T]
     *
@@ -41,18 +41,17 @@ enum State[-T] {
     *   The next ActorFunction to use for the next message.
     */
   case Next(proc: ActorFunction[T])
-}
 
 /** Actors! You can send your actors messages with `!`. Messaging stopped actors
   * will not cause errors, and will not result in endless spooling of unhandled
   * messages, nor will it cause any of the messages to be processed normally.
   */
-sealed trait Actor[T] {
+sealed trait Actor[T]:
 
   /** Send the actor a message. Stateful, synchronized, and non-blocking.
     *
     * @param mesg
-    *   T
+    *   The message to send
     */
   def !(mesg: T): Unit
 
@@ -69,73 +68,63 @@ sealed trait Actor[T] {
     * occur, if the computer remains powered on long enough to call it.
     *
     * @return
-    *   Future[Unit]
+    *   A future that completes when the actor stops (if at all)
     */
   def done: Future[Unit]
-}
 
-extension [T](actor: Actor[T]) {
-
-  /** Send a query to an actor, and receive the reply once sent. The query must
-    * contain a field for the actor that'll receive the reply.
-    *
-    * Simple Example:
-    * ```scala
-    * enum Counter {
-    *   case Incr
-    *   case GiveValue(receiver: Actor[Int])
-    * }
-    *
-    * object Counter {
-    *   private def act(value: Int): ActorFunction[Counter] = {
-    *     case Incr =>
-    *       State.Next(act(value + 1))
-    *
-    *     case GiveValue(receiver) =>
-    *       receiver ! value
-    *       State.Same
-    *   }
-    *
-    *   def start()(using ExecutionContext): Actor[Counter] =
-    *     Actor.start(act(0))
-    * }
-    * ```
-    *
-    * In REPL:
-    * ```
-    * > given scala.concurrent.ExecutionContext.Implicits.global
-    * > val counter = Counter.start
-    * > counter ! Counter.Incr
-    * > counter
-    *     .ask(receiver => Counter.GiveValue(receiver)) // construct the query with receiver
-    *     .foreach(println)                             // return immediately: prompts before printing
-    * >
-    * 1
-    * ```
-    *
-    * @param U
-    * @param mesg
-    *   Actor[U] => T
-    * @return
-    */
-  def ask[U](mesg: Actor[U] => T): Future[U] = {
-    val promise = Promise[U]()
-
-    val mesgActor = new Actor[U] {
-      private val virtProcess = Promise[Unit]()
-      def !(mesg: U): Unit = if !promise.isCompleted then {
-        promise.success(mesg)
-        virtProcess.success(())
-      }
-
-      def done: Future[Unit] =
-        virtProcess.future
-    }
-
-    actor ! mesg(mesgActor)
-    promise.future
-  }
-}
+/** Send a query to an actor, and receive the reply once sent. The query must
+  * contain a field for the actor that'll receive the reply.
+  *
+  * Simple Example:
+  * ```scala
+  * enum Counter {
+  *   case Incr
+  *   case GiveValue(receiver: Actor[Int])
+  * }
+  *
+  * object Counter {
+  *   private def act(value: Int): ActorFunction[Counter] = {
+  *     case Incr =>
+  *       State.Next(act(value + 1))
+  *
+  *     case GiveValue(receiver) =>
+  *       receiver ! value
+  *       State.Same
+  *   }
+  *
+  *   def start()(using ExecutionContext): Actor[Counter] =
+  *     Actor.start(act(0))
+  * }
+  * ```
+  *
+  * In REPL:
+  * ```
+  * > given scala.concurrent.ExecutionContext.Implicits.global
+  * > val counter = Counter.start
+  * > counter ! Counter.Incr
+  * > counter
+  *     .ask(receiver => Counter.GiveValue(receiver)) // construct the query with receiver
+  *     .foreach(println)                             // return immediately: prompts before printing
+  * >
+  * 1
+  * ```
+  *
+  * @param U
+  * @param mesg
+  *   Actor[U] => T
+  * @return
+  */
+extension [T](actor: Actor[T]) def ask[U](mesg: Actor[U] => T): Future[U] =
+  val promise = Promise[U]()
+  val mesgActor = new Actor[U]:
+    private val virtProcess = Promise[Unit]()
+    def !(mesg: U): Unit = if !promise.isCompleted then
+      promise.success(mesg)
+      virtProcess.success(())
+    def done: Future[Unit] =
+      virtProcess.future
+  actor ! mesg(mesgActor)
+  promise.future
 
 /** All unhandled exceptions are turned into ActorMalfunctions. These contain
   * the dropped message, the erring actor instance, and the thrown exception
@@ -156,7 +145,7 @@ case class ActorMalfunction[T](
     val mesg: T,
     val actor: Actor[T],
     val cause: Throwable
-) extends Exception(s"Unhandled exception thrown for message `$mesg`") {
+) extends Exception(s"Unhandled exception thrown for message `$mesg`"):
 
   /** Get the exception this wraps.
     *
@@ -164,9 +153,8 @@ case class ActorMalfunction[T](
     *   Throwable
     */
   override def getCause(): Throwable = cause
-}
 
-object Actor {
+object Actor:
 
   /** Create a running actor from an ActorFunction. All unhandled errors thrown
     * will be reported via `ec.reportFailure(cause: Throwable)` as
@@ -199,49 +187,45 @@ object Actor {
       proc: ActorFunction[T],
       onError: ActorErrorRecovery[T]
   )(using ec: ExecutionContext): Actor[T] =
-    new Actor[T] {
+    new Actor[T]:
       private var process: Future[ActorFunction[T]] = Future.successful(proc)
       private val finishPromise = Promise[Unit]()
       private val lock = new Object
 
       def done: Future[Unit] = finishPromise.future
 
-      def !(mesg: T): Unit = lock.synchronized {
+      private def report(mesg: T, cause: Throwable): Unit =
+        Try:
+          ec.reportFailure(cause)
+        .match
+          case Success(_) => ()
+          case Failure(exn) =>
+            System.err.println(s"Exception thrown from ExecutionContext ${ec.getClass.getSimpleName}.reportFailure")
+            System.err.println("Exception thrown:")
+            exn.printStackTrace(System.err)
+            System.err.println("ActorMalfunction reported:")
+            cause.printStackTrace(System.err)
+            System.err.println(s"Discarding message ${mesg}; restoring actor state...")
+
+      private def next(mesg: T)(proc: ActorFunction[T]): ActorFunction[T] =
+        Try:
+          proc(mesg)
+        .recover:
+          case exn if onError.isDefinedAt((mesg, this, exn)) => 
+            onError((mesg, this, exn))
+        .match
+          case Success(State.Same) =>
+            proc
+          case Success(State.Next(nextProc)) =>
+            nextProc
+          case Success(State.Stop) =>
+            if !finishPromise.isCompleted then finishPromise.success(())
+            (_ => State.Same)
+          case Failure(exn) =>
+            val wrapped = ActorMalfunction(mesg, this, exn)
+            report(mesg, wrapped)
+            proc
+
+      def !(mesg: T): Unit = lock.synchronized:
         if !finishPromise.isCompleted then
-          process = process.map { proc =>
-            val result = Try(proc(mesg)).recover {
-              case exn: Throwable if onError.isDefinedAt((mesg, this, exn)) =>
-                onError((mesg, this, exn))
-            }
-
-            result match {
-              case Success(State.Same) =>
-                proc
-
-              case Success(State.Stop) =>
-                if !finishPromise.isCompleted then finishPromise.success(())
-                (_ => State.Same)
-
-              case Success(State.Next(nextProc)) =>
-                nextProc
-
-              case Failure(exn) =>
-                val wrapped = ActorMalfunction(mesg, this, exn)
-                Try(ec.reportFailure(wrapped)).recover { case exn: Throwable =>
-                  System.err.println(
-                    s"Spectacular exception thrown when reporting an ActorMalfunction to in-scope ExecutionContext ${ec.getClass.getSimpleName}"
-                  )
-                  System.err.println("Exception thrown:")
-                  exn.printStackTrace(System.err)
-                  System.err.println("ActorMalfunction reported:")
-                  wrapped.printStackTrace(System.err)
-                  System.err.println(
-                    s"Discarding message ${mesg}; restoring actor state..."
-                  )
-                }
-                proc
-            }
-          }
-      }
-    }
-}
+          process = process.map(next(mesg))

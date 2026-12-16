@@ -1,11 +1,9 @@
 package jobseeker.core
 
-/**
-  * A general job post data structure. This will have everything needed to
+/** A general job post data structure. This will have everything needed to
   * consider a job post for an open position, track specific posts to a source,
-  * to perform duplication removal for posts that were analized
-  * previously, and do draft reasonable cover letters and resumes for
-  * applications.
+  * to perform duplication removal for posts that were analized previously, and
+  * do draft reasonable cover letters and resumes for applications.
   *
   * @param attendance
   *   Attendance type: on-site, hybrid, or remote
@@ -24,14 +22,12 @@ package jobseeker.core
   *   extraction techniques, and hashing a useful stableId for duplication
   *   removal
   * @param source
-  *   A source type (currently Adzuna, Email, RSS) with the config-provided
-  *   tag name and optional address/url
+  *   A source type (currently Adzuna, Email, RSS) with the config-provided tag
+  *   name and optional address/url
   * @param stableId
-  *   A hash (SHA2) of the rawText to help make duplicates faster to filter
-  *   out.
+  *   A hash (SHA2) of the rawText to help make duplicates faster to filter out.
   * @param title
-  *   The job post title, which would also be the title of the open
-  *   position
+  *   The job post title, which would also be the title of the open position
   * @param jobPostUrl
   *   URL of the job description itself
   */
@@ -43,30 +39,13 @@ case class JobPosting(
     jobType: JobType,
     location: Location,
     rawText: String,
-    source: Source,
+    source: SourceTag,
     stableId: Vector[Byte],
     title: String,
     jobPostUrl: String
 )
 
-/**
-  * A location that contains a city name, federal jurisdiction, and country.
-  *
-  * @param city
-  *   Name of a city
-  * @param federalJurisdiction
-  *   The federal jursidiction (state/province)
-  * @param country
-  *   The country (USA/Canada/Great Britain)
-  */
-case class Location(
-    city: String,
-    federalJurisdiction: Jurisdiction,
-    country: Country
-)
-
-/**
-  * Company info
+/** Company info
   *
   * @param name
   *   Comany name
@@ -85,20 +64,18 @@ case class Company(
     country: Country
 )
 
-/**
-  * Source information
+/** Source information
   */
-enum Source {
-/**
-  * Adzuna source info
-  *
-  * @param sourceTag
-  *   A config-provided string naming this particular source
-  */
+enum SourceTag:
+
+  /** Adzuna source info
+    *
+    * @param sourceTag
+    *   A config-provided string naming this particular source
+    */
   case Adzuna(sourceTag: String)
 
-  /**
-    * Email source info
+  /** Email source info
     *
     * @param sourceTag
     *   A config-provided string naming this particular source
@@ -107,8 +84,7 @@ enum Source {
     */
   case Email(sourceTag: String, address: String)
 
-  /**
-    * RSS source info
+  /** RSS source info
     *
     * @param sourceTag
     *   config-provided string naming this particular source
@@ -116,19 +92,16 @@ enum Source {
     *   URL to the RSS feed scraped
     */
   case RSS(sourceTag: String, url: String)
-}
 
-/**
-  * Job type: full-time vs contract
+/** Job type: full-time vs contract
   */
-enum JobType {
-  /**
-    * full-time employment. stay here until retirement
+enum JobType:
+
+  /** full-time employment. stay here until retirement
     */
   case FullTime
 
-  /**
-    * contracted employment. stay here for a fixed duration
+  /** contracted employment. stay here for a fixed duration
     *
     * @param termDuration
     *   How long the contract lasts
@@ -136,54 +109,45 @@ enum JobType {
     *   Time unit termDuration is expressed in
     */
   case Contract(termDuration: Int, units: ContractTermUnit)
-}
 
-/**
-  * For contract JobTypes, units the contract term is listed in, like 5
-  * months, or 2 years.
+/** For contract JobTypes, units the contract term is listed in, like 5 months,
+  * or 2 years.
   */
-enum ContractTermUnit {
+enum ContractTermUnit:
   case Days
   case Weeks
   case Months
   case Years
-}
 
-/**
-  * Attendance: on-site, hybrid, and remote
+/** Attendance: on-site, hybrid, and remote
   */
-enum Attendance {
+enum Attendance:
   case OnSite
   case Hybrid
   case Remote
-}
 
-/**
-  * Compensation type and amount
+/** Compensation type and amount
   */
-enum Compensation {
-  /**
-    * For when the job post doesn't list compensation
+enum Compensation:
+
+  /** For when the job post doesn't list compensation
     */
   case Unlisted
 
-  /**
-    * For when the post offers an hourly wage
+  /** For when the post offers an hourly wage
     *
     * @param usd
     */
   case Wage(usd: Int)
 
-  /**
-    * For when the job post offers a strict salary
+  /** For when the job post offers a strict salary
     *
     * @param usd
     *   Amount in USD. If listed under a different amount, convert
     */
   case Salary(usd: Int)
 
-  /**
-    * When salary is listed as a range
+  /** When salary is listed as a range
     *
     * @param min
     *   Minimum offered
@@ -191,42 +155,29 @@ enum Compensation {
     *   Maximum offered
     */
   case SalaryBounded(min: Int, max: Int)
-}
 
-/**
-  * Federal jurisdiction type and name
+/** Federal jurisdiction type and name
   */
-enum Jurisdiction {
-    /**
-    * For when it's a state
+enum Jurisdiction:
+
+  /** For when it's a state
     *
     * @param name
     *   The name of the state
     */
   case State(name: String)
 
-  /**
-    * For when it's a province
+  /** For when it's a province
     *
     * @param name
     *   Name of the province
     */
   case Province(name: String)
 
-  /**
-    * Confusingly, Great Britain's federal jurisdictions are called
-    * "countries", but they're not independent nations. This is for that
-    * case.
+  /** Confusingly, Great Britain's federal jurisdictions are called "countries",
+    * but they're not independent nations. This is for that case.
     *
     * @param name
     *   Name of the "country" (like Wales or Scotland)
     */
   case Country(name: String)
-}
-
-/**
-  * English-speaking countries I'm willing to work in.
-  */
-enum Country {
-  case USA, GreatBritian, Canada
-}

@@ -14,7 +14,7 @@ import java.util.concurrent.Executors
   * Specific Sink[T] protocols specialized to a stream's output type are
   * provided by the instance.
   */
-enum Sink[+T] {
+enum Sink[+T]:
 
   /** Indicates the stream has been closed, and no further data will be
     * provided. On receipt, it's a good idea to finish up, and `State.stop` your
@@ -28,28 +28,21 @@ enum Sink[+T] {
     *   The new data blob fresh out the stream
     */
   case Item(item: T)
-}
 
-extension [T](actor: Actor[Sink[T]]) {
-
-  /** Fan-in operator: Feeds outputs from a collection of streams into a single
-    * sink. All streams must finish with the same output type. The `Sink.Closed`
-    * signal is only propagated after all streams have been drained and closed.
-    *
-    * @param inputs
-    *   a collection of Streams outputting elements of T
-    */
-  def fanInFrom(inputs: Stream[?, T]*)(using ExecutionContext): Unit = {
-    def act(left: Int): ActorFunction[Sink[T]] = {
-      case signal @ Sink.Item(_)   => actor ! signal; State.Same
-      case Sink.Closed if left > 1 => State.Next(act(left - 1))
-      case signal @ Sink.Closed    => actor ! signal; State.Stop
-    }
-
-    val fanin = Actor.start(act(inputs.length))
-    inputs.foreach(_.sink(fanin))
-  }
-}
+/** Fan-in operator: Feeds outputs from a collection of streams into a single
+  * sink. All streams must finish with the same output type. The `Sink.Closed`
+  * signal is only propagated after all streams have been drained and closed.
+  *
+  * @param inputs
+  *   a collection of Streams outputting elements of T
+  */
+extension [T](actor: Actor[Sink[T]]) def fanInFrom(inputs: Stream[?, T]*)(using ExecutionContext): Unit =
+  def act(left: Int): ActorFunction[Sink[T]] =
+    case signal @ Sink.Item(_)   => actor ! signal; State.Same
+    case Sink.Closed if left > 1 => State.Next(act(left - 1))
+    case signal @ Sink.Closed    => actor ! signal; State.Stop
+  val fanin = Actor.start(act(inputs.length))
+  inputs.foreach(_.sink(fanin))
 
 /** This implements a headless processing pipeline. Elements to process can be
   * sent in via `apply`. Streams are constructed with `Stream.begin`, and output
@@ -105,7 +98,7 @@ extension [T](actor: Actor[Sink[T]]) {
 final class Stream[In, Out](
     protected var head: Stream.In[In],
     protected var tail: Stream.Out[Out]
-)(using ExecutionContext) {
+)(using ExecutionContext):
 
   /** A specialized theater.Sink[T] type instance, defined as
     * `theater.Sink[Out]`. Provided as a convenience to the user.
@@ -181,10 +174,9 @@ final class Stream[In, Out](
     * @return
     *   A new, fully connected, stream spanning this head, and the other's tail
     */
-  def append[A](other: Stream[Out, A]): Stream[In, A] = {
+  def append[A](other: Stream[Out, A]): Stream[In, A] =
     this.tail ! Stream.Proto.Subscribe(other.head)
-    Stream(this.head, other.tail)
-  }
+    theater.Stream(this.head, other.tail)
 
   /** Alias for `append`. Appends a stream to the tail of this one.
     *
@@ -210,15 +202,14 @@ final class Stream[In, Out](
     * @return
     *   This stream.
     */
-  def sink(sinkActor: Actor[Sink]): Stream[In, Out] = {
-    tail ! Stream.Proto.Subscribe(Actor.start[Stream.Proto[Out, ?]] {
-      case Stream.Proto.Process(data) => sinkActor ! Sink.Item(data); State.Same
-      case Stream.Proto.End           => sinkActor ! Sink.Closed; State.Stop
-      case _                          => State.Same
-    })
-
+  def sink(sinkActor: Actor[Sink]): Stream[In, Out] =
+    tail ! Stream.Proto.Subscribe(
+      Actor.start[Stream.Proto[Out, ?]]:
+        case Stream.Proto.Process(data) => sinkActor ! Sink.Item(data); State.Same
+        case Stream.Proto.End           => sinkActor ! Sink.Closed; State.Stop
+        case _                          => State.Same
+    )
     this
-  }
 
   /** Alternative to giving an actor, a function can be provided instead. This
     * can be use to receive output from the stream, with a signal to indicate
@@ -232,15 +223,14 @@ final class Stream[In, Out](
     * @return
     *   Stream[In, Out]
     */
-  def sink(fn: Sink => Any): Stream[In, Out] = {
-    tail ! Stream.Proto.Subscribe(Actor.start[Stream.Proto[Out, ?]] {
-      case Stream.Proto.Process(data) => fn(Sink.Item(data)); State.Same
-      case Stream.Proto.End           => fn(Sink.Closed); State.Stop
-      case _                          => State.Same
-    })
-
+  def sink(fn: Sink => Any): Stream[In, Out] =
+    tail ! Stream.Proto.Subscribe(
+      Actor.start[Stream.Proto[Out, ?]]:
+        case Stream.Proto.Process(data) => fn(Sink.Item(data)); State.Same
+        case Stream.Proto.End           => fn(Sink.Closed); State.Stop
+        case _                          => State.Same
+    )
     this
-  }
 
   /** Feed the stream a single input.
     *
@@ -268,38 +258,32 @@ final class Stream[In, Out](
     * @return
     *   This stream.
     */
-  def fanOutTo(outputs: Stream[Out, ?]*): Stream[In, Out] = {
-    tail ! Stream.Proto.Subscribe(Actor.start[Stream.Proto[Out, ?]] {
-      case Stream.Proto.Process(data) =>
-        for out <- outputs do out(data)
-        State.Same
-
-      case Stream.Proto.End =>
-        for out <- outputs do out.close()
-        State.Stop
-
-      case _ =>
-        State.Same
-    })
-
+  def fanOutTo(outputs: Stream[Out, ?]*): Stream[In, Out] =
+    tail ! Stream.Proto.Subscribe(
+      Actor.start[Stream.Proto[Out, ?]]:
+        case Stream.Proto.Process(data) =>
+          for out <- outputs do out(data)
+          State.Same
+        case Stream.Proto.End =>
+          for out <- outputs do out.close()
+          State.Stop
+        case _ =>
+          State.Same
+    )
     this
-  }
 
-  def fanOutTo_nonClosing(outputs: Stream[Out, ?]*): Stream[In, Out] = {
-    tail ! Stream.Proto.Subscribe(Actor.start[Stream.Proto[Out, ?]] {
-      case Stream.Proto.Process(data) =>
-        for out <- outputs do out(data)
-        State.Same
-
-      case Stream.Proto.End =>
-        State.Stop
-
-      case _ =>
-        State.Same
-    })
-
+  def fanOutTo_nonClosing(outputs: Stream[Out, ?]*): Stream[In, Out] =
+    tail ! Stream.Proto.Subscribe(
+      Actor.start[Stream.Proto[Out, ?]]:
+        case Stream.Proto.Process(data) =>
+          for out <- outputs do out(data)
+          State.Same
+        case Stream.Proto.End =>
+          State.Stop
+        case _ =>
+          State.Same
+    )
     this
-  }
 
   /** Fan inputs into thie stream from a number of others. Will propagate
     * closing signals once all input streams have been closed and fully drained.
@@ -312,17 +296,14 @@ final class Stream[In, Out](
     * @return:
     *   This stream
     */
-  def fanInFrom(inputs: Stream[?, In]*): Stream[In, Out] = {
-    def act(inputsOpen: Int): ActorFunction[theater.Sink[In]] = {
+  def fanInFrom(inputs: Stream[?, In]*): Stream[In, Out] =
+    def act(inputsOpen: Int): ActorFunction[theater.Sink[In]] =
       case Sink.Item(data)               => apply(data); State.Same
       case Sink.Closed if inputsOpen > 1 => State.Next(act(inputsOpen - 1))
       case Sink.Closed                   => close(); State.Stop
-    }
-
     val gatherer = Actor.start(act(inputs.length))
     for input <- inputs do input.sink(gatherer)
     this
-  }
 
   /** Fan inputs to this stream from a number of others. Will not propagate
     * closing signals.
@@ -332,17 +313,14 @@ final class Stream[In, Out](
     * @return
     *   This stream
     */
-  def fanInFrom_nonClosing(inputs: Stream[?, In]*): Stream[In, Out] = {
-    def act(inputsOpen: Int): ActorFunction[theater.Sink[In]] = {
+  def fanInFrom_nonClosing(inputs: Stream[?, In]*): Stream[In, Out] =
+    def act(inputsOpen: Int): ActorFunction[theater.Sink[In]] =
       case Sink.Item(data)               => apply(data); State.Same
       case Sink.Closed if inputsOpen > 1 => State.Next(act(inputsOpen - 1))
       case Sink.Closed                   => State.Stop
-    }
-
     val gatherer = Actor.start(act(inputs.length))
     for input <- inputs do input.sink(gatherer)
     this
-  }
 
   /** Shut down the stream. This renders further processing in this instance
     * impossible after the stream has been fully drained. Returns a Future[Unit]
@@ -352,18 +330,15 @@ final class Stream[In, Out](
     *   Future[Unit] that completes only when all other data submitted before
     *   the closing signal is finished processing.
     */
-  def close(): Future[Unit] = {
+  def close(): Future[Unit] =
     head ! Stream.Proto.End
     tail.done
-  }
-}
 
-object Stream {
-  private[theater] enum Proto[+A, B] {
+object Stream:
+  private[theater] enum Proto[+A, B]:
     case Subscribe(newSub: In[B])
     case Process(data: A)
     case End extends Proto[Nothing, Any]
-  }
 
   private[theater] type In[A] = Actor[Proto[A, ?]]
   private[theater] type Out[B] = Actor[Proto[?, B]]
@@ -384,24 +359,19 @@ object Stream {
     * @return
     *   A new, single-step stream.
     */
-  def begin[A, B](fn: A => B)(using ExecutionContext): Stream[A, B] = {
-    def act(subs: Vector[Stream.In[B]]): Stream.Function[A, B] = {
+  def begin[A, B](fn: A => B)(using ExecutionContext): Stream[A, B] =
+    def act(subs: Vector[Stream.In[B]]): Stream.Function[A, B] =
       case Proto.Process(data) =>
         val result = fn(data)
         subs.foreach(_ ! Proto.Process(result))
         State.Same
-
       case Proto.Subscribe(newSub) =>
         State.Next(act(subs :+ newSub))
-
       case Proto.End =>
         subs.foreach(_ ! Proto.End)
         State.Stop
-    }
-
     val firstCell = Actor.start(act(Vector.empty))
-    Stream(in(firstCell), out(firstCell))
-  }
+    theater.Stream(in(firstCell), out(firstCell))
 
   /** Create a new Stream[A, B] with a single processing step. This is for
     * functions that return some Seq.
@@ -413,23 +383,18 @@ object Stream {
     */
   def beginIterable[A, B](
       fn: A => Iterable[B]
-  )(using ExecutionContext): Stream[A, B] = {
-    def act(subs: Vector[Stream.In[B]]): Stream.Function[A, B] = {
+  )(using ExecutionContext): Stream[A, B] =
+    def act(subs: Vector[Stream.In[B]]): Stream.Function[A, B] =
       case Proto.Process(data) =>
         for result <- fn(data) do subs.foreach(_ ! Proto.Process(result))
         State.Same
-
       case Proto.Subscribe(newSub) =>
         State.Next(act(subs :+ newSub))
-
       case Proto.End =>
         subs.foreach(_ ! Proto.End)
         State.Stop
-    }
-
     val firstCell = Actor.start(act(Vector.empty))
-    Stream(in(firstCell), out(firstCell))
-  }
+    theater.Stream(in(firstCell), out(firstCell))
 
   /** Create a new Stream[A, B] with a single processing step. This is for
     * functions that return some Future.
@@ -441,11 +406,11 @@ object Stream {
     */
   def beginFuture[A, B](
       fn: A => Future[B]
-  )(using ExecutionContext): Stream[A, B] = {
+  )(using ExecutionContext): Stream[A, B] =
     def act(
         subs: Vector[Stream.In[B]],
         prior: Future[Unit]
-    ): Stream.Function[A, B] = {
+    ): Stream.Function[A, B] =
       case Proto.Process(data) =>
         State.Next(
           act(
@@ -454,16 +419,10 @@ object Stream {
             yield subs.foreach(_ ! Proto.Process(result))
           )
         )
-
       case Proto.Subscribe(newSub) =>
         State.Next(act(subs :+ newSub, prior))
-
       case Proto.End =>
         for _ <- prior do subs.foreach(_ ! Proto.End)
         State.Stop
-    }
-
     val firstCell = Actor.start(act(Vector.empty, Future.unit))
-    Stream(in(firstCell), out(firstCell))
-  }
-}
+    theater.Stream(in(firstCell), out(firstCell))
