@@ -84,36 +84,36 @@ object Client:
 
     // `location0`...`location7` are positional, so they're emitted in order and
     // skipped entirely once the caller runs out of places to name.
-    val locations = query.fold(Vector.empty[String])(_.location)
+    val locations = query.location
     val locationParams = locations.zipWithIndex
       .map((place, index) => s"location$index" -> place)
     // These are a single set of options in the config, but the wire format
     // expects them as one flag each, set to the literal "1".
-    val toggles = query.fold(Vector.empty[SearchOption])(_.toggles)
+    val toggles = query.toggles
     val toggleParams = toggles.map(option => option.queryField -> "1")
 
-    val searchParams = query.fold(Vector.empty[(String, Option[String])]): q =>
+    val searchParams =
       Vector(
-        "what" -> q.what,
-        "what_and" -> q.what_and,
-        "what_phrase" -> q.what_phrase,
-        "what_or" -> q.what_or,
-        "what_exclude" -> q.what_exclude,
-        "title_only" -> q.title_only,
-        "where" -> q.where,
-        "distance" -> q.distance.map(_.toString),
-        "max_days_old" -> q.max_days_old.map(_.toString),
-        "category" -> Option(q.category),
-        "sort_dir" -> q.sort_dir.map(_.value),
-        "sort_by" -> q.sort_by,
-        "salary_min" -> q.salary_min.map(_.toString),
-        "salary_max" -> q.salary_max.map(_.toString),
-        "company" -> q.company
+        "what" -> query.what,
+        "what_and" -> query.what_and,
+        "what_phrase" -> query.what_phrase,
+        "what_or" -> query.what_or,
+        "what_exclude" -> query.what_exclude,
+        "title_only" -> query.title_only,
+        "where" -> query.where,
+        "distance" -> query.distance.map(_.toString),
+        "max_days_old" -> query.max_days_old.map(_.toString),
+        "category" -> Option(query.category),
+        "sort_dir" -> query.sort_dir.map(_.value),
+        "sort_by" -> query.sort_by,
+        "salary_min" -> query.salary_min.map(_.toString),
+        "salary_max" -> query.salary_max.map(_.toString),
+        "company" -> query.company
       )
 
     (searchParams ++ locationParams ++ toggleParams).collect:
-      case (key, value: String) => (key, value)
-      case (key, Some(value))   => (key, value)
+      case (key, value: String)       => (key, value)
+      case (key, Some(value: String)) => (key, value)
 
   /** Perform a GET, turning transport failures into a failed Future so that a
     * `Result` consumer only ever has to handle the Future itself.
@@ -134,10 +134,10 @@ object Client:
     Future(
       requests.get(
         url = url,
+        headers = Map(
+          "Accept" -> "application/json"),
         params = params.toMap,
-        check = false
-      )
-    )
+        check = false))
 
   /** Read a JobSearchResults from a body of JSON text
     *
@@ -191,9 +191,7 @@ object Client:
                         |Exception thrown while parsing JSON.
                         |Stack trace:
                         |${reason.getStackTrace.mkString("  ", "\n  ", "")}
-                        |""".stripMargin)
-            )
-          )
+                        |""".stripMargin)))
     else Left(errorFrom(body, response))
 
   /** Read an Adzuna error body. Every endpoint shares the same error shape, so
@@ -214,5 +212,4 @@ object Client:
         ApiError(
           exception = s"HTTP ${response.statusCode}",
           display = Some(body),
-          doc = None
-        )
+          doc = None)

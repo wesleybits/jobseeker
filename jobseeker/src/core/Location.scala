@@ -1,8 +1,10 @@
 package jobseeker.core
 
+import upickle.default.*
+
 /** Represents a location of a service or company
   */
-sealed trait Location
+sealed trait Location derives ReadWriter
 
 /** The service or company has no listed address, and does all their business
   * online.

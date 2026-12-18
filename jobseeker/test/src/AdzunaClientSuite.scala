@@ -50,7 +50,6 @@ object AdzunaClientSuite extends TestSuite:
         appId = "test",
         appKey = "test_secret",
         country = "US",
-        query = None,
         rootUrl = mockManager.url)
 
       val routes = 
@@ -60,11 +59,13 @@ object AdzunaClientSuite extends TestSuite:
             assert(pathP.get("page").flatMap(p => Try(p.toInt).toOption).fold(false)(_ >= 1))
             assert(req.uri.query.get("app_id") == Some(config.appId))
             assert(req.uri.query.get("app_key") == Some(config.appKey))
+            println("sending search data")
             Response.ok().json.textFile(s"${TestResourcesDir}/adzuna/sample-search.json")
           case req @ categoriesRoute(pathP) =>
             assert(pathP.get("country") == Some(config.country))
             assert(req.uri.query.get("app_id") == Some(config.appId))
             assert(req.uri.query.get("app_key") == Some(config.appKey))
+            println("Sending category data")
             Response.ok().json.textFile(s"${TestResourcesDir}/adzuna/sample-categories.json")
 
       mockManager.withRoutes(routes):

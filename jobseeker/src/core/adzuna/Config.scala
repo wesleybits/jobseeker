@@ -1,6 +1,7 @@
 package jobseeker.core.adzuna
 
 import jobseeker.core.SourceAdapterConfig
+import jobseeker.core.WorkProfile
 
 /** Baseline Adzuna search configuration. To get your own Adzuna app ID and key,
   * visit developer.adzuna.com and sign up. Your free credentials are good for
@@ -22,9 +23,9 @@ case class Config(
     appKey: String,
     appId: String,
     country: String,
-    query: Option[QueryConfig],
+    query: QueryConfig = QueryConfig(),
     rootUrl: String = "https://api.adzuna.com/v1/api"
-) extends SourceAdapterConfig
+) extends SourceAdapterConfig[QueryConfig]
 
 /** Adzuna query structure. These are added to the query parameters of their
   * search API endpoint. The weird snake-casing is indicative of how they appear
@@ -87,23 +88,23 @@ case class Config(
   *   Adzuna::API::Response::Company object when a job is returned.
   */
 case class QueryConfig(
-    category: String,
-    what: Option[String],
-    what_and: Option[String],
-    what_phrase: Option[String],
-    what_or: Option[String],
-    what_exclude: Option[String],
-    title_only: Option[String],
-    where: Option[String],
-    distance: Option[Int],
-    location: Vector[String],
-    max_days_old: Option[Int],
-    sort_dir: Option[SortDir],
-    sort_by: Option[String],
-    salary_min: Option[Int],
-    salary_max: Option[Int],
-    toggles: Vector[SearchOption],
-    company: Option[String]
+    category: Option[String] = None,
+    what: Option[String] = None,
+    what_and: Option[String] = None,
+    what_phrase: Option[String] = None,
+    what_or: Option[String] = None,
+    what_exclude: Option[String] = None,
+    title_only: Option[String] = None,
+    where: Option[String] = None,
+    distance: Option[Int] = None,
+    location: Vector[String] = Vector.empty,
+    max_days_old: Option[Int] = None,
+    sort_dir: Option[SortDir] = None,
+    sort_by: Option[String] = None,
+    salary_min: Option[Int] = None,
+    salary_max: Option[Int] = None,
+    toggles: Vector[SearchOption] = Vector.empty,
+    company: Option[String] = None
 )
 
 /** For the `sort_dir` option. Sorting goes "up" or "down".

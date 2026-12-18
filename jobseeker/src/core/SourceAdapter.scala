@@ -3,6 +3,7 @@ package jobseeker.core
 import java.security.MessageDigest
 import scala.jdk.CollectionConverters.*
 import scala.concurrent.Future
+import scala.concurrent.ExecutionContext
 
 /** The root type for source adapter configs.
   *
@@ -10,17 +11,15 @@ import scala.concurrent.Future
   *   Every configuration has a tag string, to help source where each job post
   *   is coming from. This helps with tuning search parameters.
   */
-trait SourceAdapterConfig {
+trait SourceAdapterConfig[Query]:
   def tag: String
-}
+  def query: Query
 
 /** The baseline operations of all source adapters. They need the ability to
   * perform a basic data fetch, and then extract that fetch into a collection of
   * JobPostings and ExtractionFailures.
   *
   * Important type parameters include:
-  *   - `ConfigT`: The configuration schema the adapter needs to perform the
-  *     fetch
   *   - `FetchT`: The datatype of the entire fetched batch, including any
   *     wrapper metadata that may be included in the fetch
   *   - `PostT`: The datatype of an individual unextracted post
@@ -35,7 +34,7 @@ trait SourceAdapterConfig {
   *   3. `extract` must never throw. Instead, collect any problems extracting
   *      JobPosting fields into a Vector[ExtractFailure]
   */
-trait SourceAdapter[ConfigT, FetchT, PostT]:
+trait SourceAdapter[FetchT, PostT]:
 
   /** An extraction failure. It represents a problem that occurred while
     * extracting a JobPosting from a PostT
@@ -87,20 +86,17 @@ trait SourceAdapter[ConfigT, FetchT, PostT]:
     */
   def makeRawBytes(post: PostT): Vector[Byte]
 
-  /** Fetch a batch of job posts. It takes a ConfigT for it's fetching
-    * parameters and configurations. This should be async and non-blocking, so
+  /** Fetch a batch of job posts. This should be async and non-blocking, so
     * it returns a Future instead of a bare FetchT
     *
     * It's OK for this to throw.
     *
-    * @param config
-    *   Calling configuration for this adapter. This varies depending on the
-    *   services called
     * @return
     *   A future FetchT
     */
-  def fetch(config: ConfigT): Future[FetchT]
+  def fetch()(using ExecutionContext): Future[FetchT]
 
+  type Extraction = Future[(Vector[JobPosting], Vector[ExtractFailure])]
   /** Extract a Vector[JobPosting] from a FetchT.
     *
     * This must not throw. If there are any extraction errors, then include
@@ -112,4 +108,33 @@ trait SourceAdapter[ConfigT, FetchT, PostT]:
     *   Both the extracted JobPostings, along with any ExtractFailures that
     *   occurred during processing.
     */
-  def extract(content: FetchT): (Vector[JobPosting], Vector[ExtractFailure])
+  def extract(content: FetchT): Extraction
+
+
+  /**
+    * This calls an LLM, or should call one, in order to extract information from
+    * a body of text that we would ordinarily not be able to do with raw,
+    * language-agnostic determinisitic processing. This is optional in the event
+    * where deterministic processing is inadequate, like if the job description
+    * is entirely in natural language, or if we're extracting data from arbitrary
+    * HTML.
+    *
+    * If this is unnessary, then the default implementation provided will just
+    * return the deterministic baseline without busying an LLM, so implementing.
+    * this is purely optional.
+    *
+    * @param content
+    *   The content from the source
+    * @param deterministic
+    *   What we were able to produce determinsitically, as a reference to the 
+    *   NLP processor.
+    * @return
+    *   The refined JobPosting.
+    */
+  def nlpExtractor(
+      content: FetchT,
+      deterministic: JobPosting
+  )(using
+      ExecutionContext
+  ): Future[JobPosting] =
+    Future.successful(deterministic)

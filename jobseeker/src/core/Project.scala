@@ -1,8 +1,10 @@
 package jobseeker.core
 
+import upickle.default.*
+
 /** Super type of Projects.
   */
-sealed trait Project
+sealed trait Project derives ReadWriter
 
 /** A public project is one where the sources and outputs are publically
   * available. Places like Gitlab, Github, and BitBucket offer listings of

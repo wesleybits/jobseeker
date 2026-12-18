@@ -1,5 +1,7 @@
 package jobseeker.core
 
+import upickle.default.*
+
 /** Worker profile. We'll be using this for scoring, and to provide background
   * data for generating draft resumes and cover letters.
   *
@@ -30,8 +32,8 @@ case class WorkProfile(
     workHistory: Vector[PriorJob],
     sideProjects: Vector[PublicProject],
     education: Vector[Education],
-    willingToMove: Vector[Place | Country]
-)
+    willingToMove: Vector[Place]
+) derives ReadWriter
 
 /** Represents a prior workplace
   *
@@ -55,7 +57,7 @@ case class PriorJob(
     startDate: MonthYear,
     endDate: Option[MonthYear],
     projects: Vector[PrivateProject]
-)
+) derives ReadWriter
 
 /** Represents time in education
   *
@@ -73,11 +75,11 @@ case class Education(
     attendanceStart: MonthYear,
     attendanceEnd: MonthYear,
     degree: Degree
-)
+) derives ReadWriter
 
 /** An institution of learning
   */
-enum Institution:
+enum Institution derives ReadWriter:
 
   /** A high school
     *
@@ -116,7 +118,7 @@ enum Institution:
 
 /** The type and title/major of a degree or accrediation
   */
-enum Degree:
+enum Degree derives ReadWriter:
 
   /** for High School degrees
     */
@@ -170,7 +172,7 @@ enum Degree:
 
 /** Common colleges that make up a university
   */
-enum College:
+enum College derives ReadWriter:
   case Art, Science, Philosophy
 
 /** Month/Day tuple for general dates
@@ -178,9 +180,9 @@ enum College:
   * @param month
   * @param year
   */
-case class MonthYear(month: Month, year: Int)
+case class MonthYear(month: Month, year: Int) derives ReadWriter
 
 /** An enumeration of the 12 months
   */
-enum Month:
+enum Month derives ReadWriter:
   case Jan, Feb, Mar, Apr, Jun, Jul, Aug, Sep, Oct, Nov, Dec

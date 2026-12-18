@@ -2,6 +2,7 @@ package jobseeker.fixtures
 
 
 import java.nio.CharBuffer
+import scala.util.Using
 
 package object mockapi:
   import com.sun.net.httpserver.{HttpServer, HttpExchange}
@@ -70,6 +71,7 @@ package object mockapi:
   object Response:
     final case class Responder(code: Int, headers: Map[String, String]):
       val basis = Response(code, headers, Array.empty)
+
       trait ResponseInvocation[MarshalT[_]](contentType: String):
         val typed = basis.copy(headers = headers + ("Content-Type" -> contentType))
 
@@ -78,12 +80,23 @@ package object mockapi:
         def text(body: String): Response =
           typed.copy(body = body.getBytes(Charset.UTF_8))
 
-        def source(src: io.Source): Response =
-          // UTF-16 doesn't handle higher-order Unicode symbols in single characters
-          // so we need to re-assemble surrogate pairs by keeping track of the prior
-          // high surrogate character to pair with the following char for correct
-          // encoding. If we don't do this, then the output gets mangled.
-          // That's why it's not `src.flatMap(_.toString.getBytes()).toArray`
+        def sourceBytes(src: io.Source): Response =
+          // The in-memory encoding that Java uses for Chars is UTF-16. This give us 2^16 single-unit characters
+          // to work with, which just covers the Basic Multilingual Plane. For symbols, notation, emoji, and
+          // special characters, UTF-16 needs to reserve a section of it's encodings to indicate surrogate pairs,
+          // which effectively doubles the number of code points it can render. There is no consecpt of surrogate
+          // tripples.
+          //
+          // A single Java/Scala character is a single 16-bit word, which means Java will split surrogate pairs.
+          // So, in Java, some characters span 2 Chars, and in order correctly re-encode the character, we need
+          // both Chars.
+          //
+          // This is why CharrsetEncode.encode takes a CharBuffer instead of single chars, and also why it
+          // returns a byte array.
+          //
+          // UTF-8 is SO MUCH BETTER! Each Char would be a chain of bytes. UTF-8 is so well-behaved that
+          // you can chunk the stream arbitrarily. UTF-16 requires that you always send an even number of
+          // bytes.
           val encoder = Charset.UTF_8.newEncoder()
           val pendingHighSurrogate = mutable.ArrayBuffer[Char]()
           val bytes: Iterator[Byte] = src.iterator.flatMap: chr =>
@@ -100,10 +113,14 @@ package object mockapi:
           typed.copy(body = bytes.toArray)
 
         def textFile(path: String): Response =
-          source(io.Source.fromFile(path))
+          Using(io.Source.fromFile(path)): src =>
+            sourceBytes(src)
+          .get
 
         def textResource(path: String, classloader: ClassLoader): Response =
-          source(io.Source.fromResource(path, classloader))
+          Using(io.Source.fromResource(path, classloader)): src =>
+            sourceBytes(src)
+          .get
 
       object json extends ResponseInvocation[Writer]("application/json"):
         def apply[T](body: T)(using Writer[T]): Response =
@@ -168,6 +185,7 @@ package object mockapi:
     private def write(ex: HttpExchange, resp: Response): Unit =
       for (header, value) <- resp.headers do
         ex.getResponseHeaders.add(header, value)
+      ex.getResponseHeaders.add("Content-Length", resp.body.length.toString)
       val contentLength: Long = if resp.body.length == 0 then -1 else resp.body.length
       ex.sendResponseHeaders(resp.code, contentLength)
       if contentLength > 0 then ex.getResponseBody.write(resp.body)

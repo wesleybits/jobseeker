@@ -1,5 +1,8 @@
 package jobseeker.core
 
+import upickle.default.*
+import scala.caps.Read
+
 /** A general job post data structure. This will have everything needed to
   * consider a job post for an open position, track specific posts to a source,
   * to perform duplication removal for posts that were analized previously, and
@@ -43,7 +46,7 @@ case class JobPosting(
     stableId: Vector[Byte],
     title: String,
     jobPostUrl: String
-)
+) derives ReadWriter
 
 /** Company info
   *
@@ -62,11 +65,14 @@ case class Company(
     business: String,
     website: String,
     country: Country
-)
+) derives ReadWriter
 
-/** Source information
+/** Source information. Sources support a custom sourceTag string, since
+  * we shouldn't be restricted to only using a single instance of a source.
+  * These tags will allow us to trace any JobPosting we consume back to the
+  * particular source adapter and configuration that produced it.
   */
-enum SourceTag:
+enum SourceTag derives ReadWriter:
 
   /** Adzuna source info
     *
@@ -74,6 +80,13 @@ enum SourceTag:
     *   A config-provided string naming this particular source
     */
   case Adzuna(sourceTag: String)
+
+  /** Remotely source info
+    *
+    * @param sourceTag
+    *   A config-provided string naming this particular source
+    */
+  case Remotely(sourceTag: String)
 
   /** Email source info
     *
@@ -95,7 +108,7 @@ enum SourceTag:
 
 /** Job type: full-time vs contract
   */
-enum JobType:
+enum JobType derives ReadWriter:
 
   /** full-time employment. stay here until retirement
     */
@@ -113,7 +126,7 @@ enum JobType:
 /** For contract JobTypes, units the contract term is listed in, like 5 months,
   * or 2 years.
   */
-enum ContractTermUnit:
+enum ContractTermUnit derives ReadWriter:
   case Days
   case Weeks
   case Months
@@ -121,14 +134,14 @@ enum ContractTermUnit:
 
 /** Attendance: on-site, hybrid, and remote
   */
-enum Attendance:
+enum Attendance derives ReadWriter:
   case OnSite
   case Hybrid
   case Remote
 
 /** Compensation type and amount
   */
-enum Compensation:
+enum Compensation derives ReadWriter:
 
   /** For when the job post doesn't list compensation
     */
@@ -158,7 +171,12 @@ enum Compensation:
 
 /** Federal jurisdiction type and name
   */
-enum Jurisdiction:
+enum Jurisdiction derives ReadWriter:
+  /** For when a concept of a federal juristiction doesn't apply. For example,
+    * small countries like Liechtenstein or Angola don't have states, counties,
+    * countries, or provinces.
+    */
+  case NotApplicable
 
   /** For when it's a state
     *
@@ -167,6 +185,13 @@ enum Jurisdiction:
     */
   case State(name: String)
 
+  /** For extra-national territories. Places like American Samoa and Guam would
+    * be examples of these territories.
+    *
+    * @param name
+    */
+  case Territory(name: String)
+
   /** For when it's a province
     *
     * @param name
@@ -174,10 +199,10 @@ enum Jurisdiction:
     */
   case Province(name: String)
 
-  /** Confusingly, Great Britain's federal jurisdictions are called "countries",
-    * but they're not independent nations. This is for that case.
+  /** Confusingly, United Kingdom's federal jurisdictions are called "countries",
+    * but they're not independent nations. This is for that case special case.
     *
     * @param name
-    *   Name of the "country" (like Wales or Scotland)
+    *   Name of the "country" (like Wales or Scotland of the UK)
     */
   case Country(name: String)
