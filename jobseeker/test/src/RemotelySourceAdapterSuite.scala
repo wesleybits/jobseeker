@@ -153,15 +153,48 @@ object RemotelySourceAdapterSuite extends TestSuite:
       assert(failures.isEmpty)
 
     test("extract returns postings for every listing with source tagging"):
-      val content = listingsResponse(Vector(
-        listing(slug = "scala-dev", title = "Scala Developer"),
-        listing(slug = "go-eng", title = "Go Developer")))
+      val withDescription = listing(
+        slug = "scala-dev",
+        title = "Scala Developer",
+        description = Some("<p>Write Scala all day</p>"))
+      val detailServed = listing(slug = "rust-eng", title = "Rust Engineer")
+      val detailPlain = listing(slug = "go-eng", title = "Go Developer")
 
-      val (postings, failures) = extractFor(baseConfig, content)
-      assert(failures.isEmpty)
-      assert(postings.length == 2)
-      assert(postings.map(_.title) == Vector("Scala Developer", "Go Developer"))
-      assert(postings.forall(_.source == SourceTag.Remotely(baseConfig.tag)))
+      val content = listingsResponse(Vector(withDescription, detailServed, detailPlain))
+
+      // rust-eng's detail endpoint serves its full description; go-eng's
+      // detail endpoint responds successfully but without a description,
+      // which the adapter has to handle gracefully
+      val router = empty.route:
+        case listingRoute(params) if params("slug") == "rust-eng" =>
+          Response.ok().json.text(write(JobListingResponse(
+            usage = "Link back to the listing URL and mention Remotely as a source.",
+            updated_at = 1797627551L,
+            job = listing(
+              slug = "rust-eng",
+              title = "Rust Engineer",
+              description = Some("<h3>🦀 Description</h3><p>Write Rust all day</p>")))))
+        case listingRoute(params) if params("slug") == "go-eng" =>
+          Response.ok().json.text(write(JobListingResponse(
+            usage = "Link back to the listing URL and mention Remotely as a source.",
+            updated_at = 1797627551L,
+            job = detailPlain)))
+
+      mockManager.withRoutes(router):
+        val (postings, failures) = extractFor(baseConfig, content)
+        assert(failures.isEmpty)
+        assert(postings.length == 3)
+        assert(postings.map(_.title) == Vector("Scala Developer", "Rust Engineer", "Go Developer"))
+        assert(postings.forall(_.source == SourceTag.Remotely(baseConfig.tag)))
+
+        // the listing that arrived with a description keeps it verbatim,
+        // with no detail fetch
+        assert(postings.head.description == "<p>Write Scala all day</p>")
+        // the listing whose detail served a description uses the full text
+        assert(postings(1).description == "<h3>🦀 Description</h3><p>Write Rust all day</p>")
+        // the listing whose detail offered no description is still
+        // extracted, just without one
+        assert(postings(2).description == "")
 
     // ------------------------------------------------------------------
     // End to end: fetch through the mock API, then extract.

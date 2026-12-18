@@ -2,7 +2,8 @@ package jobseeker.core
 
 import upickle.default.*
 
-/** Super type of Projects.
+/** Super type of Projects. Projects are documentation of what the
+  * Job Seeker has been up to.
   */
 sealed trait Project derives ReadWriter
 
