@@ -1,38 +1,52 @@
-## General Project
-- Jobseeker is a simple CLI utility that matches a worker's profile with one or more jobs.
-  - `jobseeker/src/core` contains baseline structures, types, and external API client objects.
+# Jobseeker
+
+- Jobseeker is a simple CLI utility that matches a worker's profile with one
+  or more jobs.
+  - `jobseeker/src/core` contains baseline structures, types, and external API
+    client objects.
   - `jobseeker/src/source` contains implementations of `SourceAdapter`s
   - `jobseeker/test/src` contains tests
   - `jobseeker/test/src/fixtures` contains test fixtures
 - It is written in using Scala 3, specifically version 3.9.0
   - Use whitespace-significant syntax.
 - Builds are handled with `mill` version `1.3.1`
+  - Always run `mill` with the `--no-server` tag. Otherwise the command won't
+    return on it's own.
   - The only build spec lives in `build.mill`
-  - The build spec is managed by the user only. Do not edit, delete, or replace this file.
+  - The build spec is managed by the user only. Do not edit, delete, or
+  replace this file.
 - Jobseeker comes with a simple actor and graph processing library called Theater.
   - You will not need to touch this module.
   - The user will specify when you'll need to use it.
-- The development environment is Windows 11. You get a headless COM-based terminal to run commands in.
+- The development environment is Windows 11. You get a headless COM-based
+  terminal to run commands in.
   - Your terminal supports pipes and output redirection
-  - Your terminal will only expose what comes through stdout; stderr isn't exposed to you.
-  - If you need stderr output, the `2>&1` redirect is supported to add stderr to stdout.
+  - Your terminal will only expose what comes through stdout; stderr isn't
+    exposed to you.
+  - If you need stderr output, the `2>&1` redirect is supported to add stderr
+    to stdout.
 
 ## Useful Commands
-- To build jobseeker, use `mill jobseeker.compile 2>&1`
-- To run Jobseeker's tests, run `mill jobseeker.test 2>&1`
+
+- To build jobseeker, use `mill --no-server jobseeker.compile 2>&1`
+- To run Jobseeker's tests, run `mill --no-server jobseeker.test 2>&1`
 
 ## On Writing Tests
+
 - Tests must always be able to run in completely isolated environments.
-  - If this isn't possible, list the required fixtures that the user needs to provide you instead of tests.
+  - If this isn't possible, list the required fixtures that the user needs to
+    provide you instead of tests.
 - Tests need to be useful and meaningful.
-- Base tests solely on documented behaviors, never on implementation specifics. You'll be asked to write
-  tests on stubbed or incomplete implementations sometimes. These tests will be used later to ensure stub
+- Base tests solely on documented behaviors, never on implementation
+  specifics. You'll be asked to write tests on stubbed or incomplete
+  implementations sometimes. These tests will be used later to ensure stub
   implementations match documented behaviors.
 
 ## Installed Utilities
-- `jq` is installed to query JSON structures
-- `ack` is installed for text searching
-- `find` is installed to find files in a directory tree
-- `tree` is installed to display directory trees
-- `Powershell 7` is installed to cover for what isn't provided
 
+- `jq` is installed to query JSON structures, or pretty-print it for human
+  consumption.
+- `ack` is installed for text searching, in the event your grep search tool
+  isn't enough
+- `find` is installed to find files in a directory tree
+- `Powershell 7` is installed to cover for what isn't provided
