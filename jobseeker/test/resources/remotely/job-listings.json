@@ -1,0 +1,602 @@
+{
+  "usage": "API Terms of Service: Please link back (with follow, and without nofollow!) to the job listing URL on Remotely and mention Remotely as a source, so we get traffic back from your site. If you do not we'll have to suspend API access.\n\nPlease don't use the Remotely logo without written permission as it's a registered trademark, please DO use our name Remotely though. If you have any issues feel free to get in touch at hello@tryremotely.com.",
+  "updated_at": 1797627551,
+  "offset": 0,
+  "limit": 20,
+  "total_count": 87127,
+  "jobs": [
+    {
+      "slug": "analyste-d-affaires-senior-transport-senior-business-analyst-transportation-744000167956660",
+      "title": "Analyste d’affaires senior, transport | Senior business analyst, transportation",
+      "mainCategory": "Engineering",
+      "companyName": "Talan",
+      "companyLogo": "https://assets.tryremotely.com/gvznwiuv902zhedulo0e93s3lz49",
+      "jobType": "Full time",
+      "workModel": "Hybrid",
+      "seniorityLevel": "Mid",
+      "minSalary": null,
+      "maxSalary": null,
+      "currency": "CAD",
+      "locations": [
+        "Montreal"
+      ],
+      "tags": [
+        "Scrum",
+        "Agile",
+        "Business Analysis",
+        "Waterfall",
+        "Kanban",
+        "User Stories",
+        "Transit Operations",
+        "Product Backlogs"
+      ],
+      "description": "<h3>📋 Description</h3><ul><li>Diriger des ateliers avec les équipes d’exploitation, notamment lors d’observations sur le terrain</li><li>Analyser les processus actuels et cibles, les écarts, les systèmes existants, les interfaces et les</li><li>Assurer la gouvernance des parties prenantes : cartographier les acteurs, structurer les</li><li>Faire le lien entre les équipes opérationnelles et les équipes de livraison pour aligner priorités</li><li>Contribuer à façonner la feuille de route de modernisation et à prioriser le carnet de produit avec</li><li>Encadrer des analystes moins expérimentés par le mentorat, la révision des livrables et le partage</li></ul><h3>🎯 Requirements</h3><ul><li>Experience: At least 10 years in business analysis, including at least 5 years on enterprise</li><li>Expertise: Strong knowledge of public transit operations, including bus or rail networks.</li><li>Delivery: Experience with modernization projects, Agile, Scrum, Kanban, Waterfall or hybrid</li><li>Testing: Experience writing test cases and supporting functional and user acceptance testing (UAT).</li><li>Stakeholders: Demonstrated ability to lead workshops, align stakeholders and help shape priorities</li><li>Leadership: Experience mentoring or coaching analysts and coordinating stakeholder approvals.</li></ul><h3>🎁 Benefits</h3><ul><li>Professional development</li><li>Profit sharing</li><li>Health &amp; well-being insurance on your first day</li><li>RPDP, Deferred Profit-Sharing Regime</li><li>Flexible work in hybrid mode</li><li>Allowance for public transit and cell phone</li></ul>",
+      "pubDate": 1797626802,
+      "expiryDate": 1800218802,
+      "applicationLink": "https://tryremotely.com/job/analyste-d-affaires-senior-transport-senior-business-analyst-transportation-744000167956660",
+      "guid": "https://tryremotely.com/job/analyste-d-affaires-senior-transport-senior-business-analyst-transportation-744000167956660"
+    },
+    {
+      "slug": "industrial-tech-technical-sales-5085016101",
+      "title": "Industrial Tech Technical Sales",
+      "mainCategory": "Sales",
+      "companyName": "EWOR",
+      "companyLogo": "https://assets.tryremotely.com/oztihsqucpyx5douagu37l38ktb5",
+      "jobType": "Full time",
+      "workModel": "Remote",
+      "seniorityLevel": "Mid",
+      "minSalary": null,
+      "maxSalary": 500000,
+      "currency": "EUR",
+      "locations": [
+        "Worldwide"
+      ],
+      "tags": [
+        "entrepreneurship",
+        "Technical Sales",
+        "Startup",
+        "industrial tech"
+      ],
+      "description": "<h3>📋 Description</h3><ul><li>You will own, build, and run your startup in fields such as Industrial Tech</li><li>You will embark on an extensive personal development journey crafted by unicorn founders and follow</li><li>You will receive support in hiring through our network to over 50,000 professionals and advice as</li><li>You will receive intensive coaching to make your startup ready to raise millions in funding</li><li>You will iterate your product with us until having reached product-market-fit and receive support</li></ul><h3>🎯 Requirements</h3><ul><li>You are based in Europe or the Americas or open to relocate</li><li>You are willing to take full responsibility for your own startup and scale it to €100M+ in revenues</li><li>You have excellent communication skills in the English language</li></ul><h3>🎁 Benefits</h3><ul><li>A salary while you build your startup as you will directly be employed by us. Alternatively, you</li><li>1:1 sparring with unicorn founders on a weekly basis</li><li>Community: Access to the top 0.1% of founders, peers and investors</li><li>Team building: Hiring top notch talent supported through our network (over 50,000 professionals)</li><li>Distribution: Support in reaching product-market-fit and building up a sales force / marketing</li><li>Funding support for securing a multi-million euro funding round within 12 months (on average, EWOR</li></ul>",
+      "pubDate": 1797626667,
+      "expiryDate": 1800218667,
+      "applicationLink": "https://tryremotely.com/job/industrial-tech-technical-sales-5085016101",
+      "guid": "https://tryremotely.com/job/industrial-tech-technical-sales-5085016101"
+    },
+    {
+      "slug": "deeptech-co-founder-head-of-growth-5085010101",
+      "title": "DeepTech Co-Founder / Head of Growth",
+      "mainCategory": "All Other",
+      "companyName": "EWOR",
+      "companyLogo": "https://assets.tryremotely.com/oztihsqucpyx5douagu37l38ktb5",
+      "jobType": "Full time",
+      "workModel": "Remote",
+      "seniorityLevel": "Mid",
+      "minSalary": null,
+      "maxSalary": null,
+      "currency": "EUR",
+      "locations": [
+        "Worldwide"
+      ],
+      "tags": [
+        "entrepreneurship",
+        "Growth",
+        "Fundraising",
+        "Startups",
+        "DeepTech"
+      ],
+      "description": "<h3>📋 Description</h3><ul><li>Own, build, and run your own startup in DeepTech</li><li>Follow customised programme for goal, time, and energy management</li><li>Receive support in hiring through network of 50,000+ professionals</li><li>Receive coaching to make startup ready for multi-million funding</li><li>Iterate product to achieve product-market-fit and build sales/marketing</li></ul><h3>🎯 Requirements</h3><ul><li>Based in Europe or Americas or open to relocate</li><li>Willing to take full responsibility for startup and scale to €100M+ revenues</li><li>Excellent communication skills in English</li></ul><h3>🎁 Benefits</h3><ul><li>Salary while building your startup or up to €500k funding</li><li>1:1 sparring with unicorn founders weekly</li><li>Access to top 0.1% founder and investor community</li><li>Hiring support through 50,000+ professional network</li><li>Support in reaching product-market-fit and building sales force</li><li>Funding support for multi-million euro round within 12 months</li></ul>",
+      "pubDate": 1797626661,
+      "expiryDate": 1800218661,
+      "applicationLink": "https://tryremotely.com/job/deeptech-co-founder-head-of-growth-5085010101",
+      "guid": "https://tryremotely.com/job/deeptech-co-founder-head-of-growth-5085010101"
+    },
+    {
+      "slug": "logistics-coordinator-1-6291545004",
+      "title": "Logistics Coordinator 1",
+      "mainCategory": "Operations",
+      "companyName": "Natera",
+      "companyLogo": "https://assets.tryremotely.com/012mauzbaqfvbbxhoh78czi65cm9",
+      "jobType": "Full time",
+      "workModel": "On site",
+      "seniorityLevel": "Entry level",
+      "minSalary": 21,
+      "maxSalary": 27,
+      "currency": "USD",
+      "locations": [
+        "Pleasanton"
+      ],
+      "tags": [
+        "Microsoft Office",
+        "Inventory Management",
+        "Logistics",
+        "Supply Chain",
+        "forklift",
+        "DHL",
+        "FedEx",
+        "UPS"
+      ],
+      "description": "<h3>📋 Description</h3><ul><li>Receiving &amp;amp; Inspection: Unload trucks, trailers, or containers; verify counts against manifests</li><li>Put-Away &amp;amp; Storage: Move stock to designated bins, racks, or staging zones (often using FIFO</li><li>Order Picking &amp;amp; Staging: Pull materials for production lines or outbound orders using pick</li><li>Packing &amp; Shipping: Pack, wrap, crate, and load outbound shipments onto delivery vehicles.</li><li>Inventory Accuracy: Perform cycle counts and physical inventories; update inventory systems in real</li><li>Equipment &amp;amp; Safety: Operate forklifts, pallet jacks, conveyors, or cranes; perform basic</li></ul><h3>🎯 Requirements</h3><ul><li>Forklift</li><li>Microsoft Office</li><li>Logistics</li><li>Inventory Management</li><li>Supply Chain</li><li>FedEx</li></ul><h3>🎁 Benefits</h3><ul><li>401(k) with company match</li><li>Comprehensive medical, dental, vision, life and disability plans</li><li>Generous paid time off and company holidays</li><li>Additional wellness and work-life benefits</li><li>Free testing for employees and immediate family</li><li>Fertility care benefits</li></ul>",
+      "pubDate": 1797626566,
+      "expiryDate": 1800218566,
+      "applicationLink": "https://tryremotely.com/job/logistics-coordinator-1-6291545004",
+      "guid": "https://tryremotely.com/job/logistics-coordinator-1-6291545004"
+    },
+    {
+      "slug": "responsable-de-departement-assistant-e-gerant-e-744000167954880",
+      "title": "Responsable de département (Assistant.e gérant.e)",
+      "mainCategory": "Operations",
+      "companyName": "H&M Group",
+      "companyLogo": "https://assets.tryremotely.com/d7kadlsm0j45lwntpdzkcf7zdp6v",
+      "jobType": "Full time",
+      "workModel": "On site",
+      "seniorityLevel": "Entry level",
+      "minSalary": null,
+      "maxSalary": null,
+      "currency": "CAD",
+      "locations": [
+        "Worldwide"
+      ],
+      "tags": [
+        "Gestion d'équipe",
+        "Gestion de la performance",
+        "vente au détail",
+        "Service à la clientèle",
+        "Planification des horaires"
+      ],
+      "description": "<h3>📋 Description</h3><ul><li>Analyser et suivre les KPI de chiffre d&#39;affaires et profit pour le rayon</li><li>Assurer le respect des normes H&amp;M et pratiques d&#39;excellence en magasin</li><li>Planifier et prioriser les actions à impact sur le chiffre d&#39;affaires</li><li>Gérer l&#39;équipe : recrutement, formation, développement, succession</li><li>Évaluer et gérer les performances des membres de l&#39;équipe</li><li>Assumer la responsabilité complète du magasin en l&#39;absence du gérant</li></ul><h3>🎯 Requirements</h3><ul><li>Personnalité ouverte, positive, créative</li><li>Passion pour le service à la clientèle</li><li>Expérience professionnelle transférable de 1 à 2 ans</li><li>Capacité à encadrer et conseiller le personnel</li><li>Compétences informatiques de base</li><li>Disponibilité soirs et week-ends</li></ul><h3>🎁 Benefits</h3><ul><li>Rabais employé de 25% sur les marques du groupe H&amp;M</li><li>Couverture médicale, soins de la vue et dentaires</li><li>Programme d&#39;aide aux employés</li><li>Vacances et programme de bien-être</li><li>RÉER</li><li>Perspectives de croissance et développement</li></ul>",
+      "pubDate": 1797626332,
+      "expiryDate": 1800218332,
+      "applicationLink": "https://tryremotely.com/job/responsable-de-departement-assistant-e-gerant-e-744000167954880",
+      "guid": "https://tryremotely.com/job/responsable-de-departement-assistant-e-gerant-e-744000167954880"
+    },
+    {
+      "slug": "ai-first-product-manager-intern-4737530006",
+      "title": "AI-First Product Manager Intern",
+      "mainCategory": "Product",
+      "companyName": "Eulerity",
+      "companyLogo": "https://assets.tryremotely.com/i5s84my13emjbpjbtkzir7nq2812",
+      "jobType": "Internship",
+      "workModel": "On site",
+      "seniorityLevel": "Intern",
+      "minSalary": 18,
+      "maxSalary": 20,
+      "currency": "USD",
+      "locations": [
+        "New York"
+      ],
+      "tags": [
+        "product management",
+        "Analytics",
+        "SaaS",
+        "AI",
+        "Marketing Technology",
+        "LLM"
+      ],
+      "description": "<h3>📋 Description</h3><ul><li>Partner directly with the Head of Product on roadmap definition, feature prioritization, and</li><li>Prototype ideas yourself with AI tools so the team reacts to something that runs instead of a</li><li>Use AI tools to 10x your throughput: generate user stories, synthesize customer feedback, draft</li><li>Own a product area end-to-end, from discovery through engineering handoff to post-launch measurement</li><li>Own adoption, not just launch: rollout readiness, training for internal teams, and customer</li><li>Run structured experiments: define hypotheses, instrument analytics, read results, make</li></ul><h3>🎯 Requirements</h3><ul><li>Genuinely AI-native — build with AI, reason with AI, workflows built around it</li><li>Have shipped something real: side project, capstone, app, tool — from idea to existence</li><li>Fast, clear communicator — written, verbal, whiteboard</li><li>Based in NYC or tri-state area, able to work in person from Midtown office</li><li>Graduated in 2026 or graduating by May 2027 with Bachelor&#39;s or Master&#39;s in Computer Science</li><li>Candidates requiring visa sponsorship welcome</li></ul><h3>🎁 Benefits</h3><ul><li>In-office lunches and unlimited snacks</li><li>Unlimited AI tools budget</li><li>Path to full-time Product Manager role based on performance</li></ul>",
+      "pubDate": 1797626200,
+      "expiryDate": 1800218200,
+      "applicationLink": "https://tryremotely.com/job/ai-first-product-manager-intern-4737530006",
+      "guid": "https://tryremotely.com/job/ai-first-product-manager-intern-4737530006"
+    },
+    {
+      "slug": "senior-software-engineer-design-systems-2d2872da9f4c",
+      "title": "Senior Software Engineer, Design Systems",
+      "mainCategory": "Engineering",
+      "companyName": "Thumbtack",
+      "companyLogo": "https://assets.tryremotely.com/qlnvqgiciapzn88bz60wr92jo4v9",
+      "jobType": "Full time",
+      "workModel": "Remote",
+      "seniorityLevel": "Senior",
+      "minSalary": 179400,
+      "maxSalary": 272800,
+      "currency": "USD",
+      "locations": [
+        "North America"
+      ],
+      "tags": [
+        "Figma",
+        "React",
+        "TypeScript",
+        "Design Systems",
+        "Cursor",
+        "Frontend Engineering",
+        "Claude Code",
+        "AI-driven Development"
+      ],
+      "description": "<h3>📋 Description</h3><ul><li>Design and implement AI-assisted workflows — using tools like Claude Code and Figma MCP — that move</li><li>Work as the engineering counterpart to Product Design — pairing on patterns, components, and</li><li>Evolve Thumbprint, our design system, so it composes cleanly with agentic tooling: machine-readable</li><li>Partner with Developer Experience on the AI agent and tooling foundation, and with Frontend</li><li>Engage the engineers and designers who use what you build: run office hours, prioritize their</li><li>Prototype and evaluate emerging AI development tooling, and bring informed recommendations on what</li></ul><h3>🎯 Requirements</h3><ul><li>Demonstrated experience as a frontend engineer building production product surfaces, with the</li><li>Deep hands-on fluency with the modern web stack: TypeScript, React, and the build, test, and deploy</li><li>Hands-on experience with AI-assisted development tools like Cursor, Claude Code, or Codex, and</li><li>Design system experience is welcome but not required; front-end engineering and AI tooling fluency</li><li>A track record of building tools and infrastructure that other engineers or non-engineers actually</li><li>Strong cross-functional collaboration instincts, comfortable working closely with designers, PMs</li></ul><h3>🎁 Benefits</h3><ul><li>Expected total cash compensation (base salary + variable pay, if applicable) ranges from</li><li>Equal opportunity workplace and reasonable accommodation for individuals with disabilities.</li></ul>",
+      "pubDate": 1797625409,
+      "expiryDate": 1800217409,
+      "applicationLink": "https://tryremotely.com/job/senior-software-engineer-design-systems-2d2872da9f4c",
+      "guid": "https://tryremotely.com/job/senior-software-engineer-design-systems-2d2872da9f4c"
+    },
+    {
+      "slug": "senior-software-engineer-design-systems-251d84e615fd",
+      "title": "Senior Software Engineer, Design Systems",
+      "mainCategory": "Engineering",
+      "companyName": "Thumbtack",
+      "companyLogo": "https://assets.tryremotely.com/qlnvqgiciapzn88bz60wr92jo4v9",
+      "jobType": "Full time",
+      "workModel": "Remote",
+      "seniorityLevel": "Senior",
+      "minSalary": 180200,
+      "maxSalary": 233200,
+      "currency": "CAD",
+      "locations": [
+        "Worldwide"
+      ],
+      "tags": [
+        "React",
+        "TypeScript",
+        "AI Tools",
+        "Cursor",
+        "Claude Code",
+        "Codex",
+        "Figma MCP",
+        "Thumbprint"
+      ],
+      "description": "<h3>📋 Description</h3><ul><li>Design and implement AI-assisted workflows — using tools like Claude Code and Figma MCP — that move</li><li>Work as the engineering counterpart to Product Design — pairing on patterns, components, and</li><li>Evolve Thumbprint, our design system, so it composes cleanly with agentic tooling: machine-readable</li><li>Partner with Developer Experience on the AI agent and tooling foundation, and with Frontend</li><li>Engage the engineers and designers who use what you build: run office hours, prioritize their</li><li>Prototype and evaluate emerging AI development tooling, and bring informed recommendations on what</li></ul><h3>🎯 Requirements</h3><ul><li>Demonstrated experience as a frontend engineer building production product surfaces, with the</li><li>Deep hands-on fluency with the modern web stack: TypeScript, React, and the build, test, and deploy</li><li>Hands-on experience with AI-assisted development tools like Cursor, Claude Code, or Codex, and</li><li>Design system experience is welcome but not required; front-end engineering and AI tooling fluency</li><li>A track record of building tools and infrastructure that other engineers or non-engineers actually</li><li>Strong cross-functional collaboration instincts, comfortable working closely with designers, PMs</li></ul><h3>🎁 Benefits</h3><ul><li>Expected total cash compensation (base salary + variable pay, if applicable) range for candidates</li></ul>",
+      "pubDate": 1797625408,
+      "expiryDate": 1800217408,
+      "applicationLink": "https://tryremotely.com/job/senior-software-engineer-design-systems-251d84e615fd",
+      "guid": "https://tryremotely.com/job/senior-software-engineer-design-systems-251d84e615fd"
+    },
+    {
+      "slug": "sales-development-representative-internship-summer-2027-8398407",
+      "title": "Sales Development Representative Internship, Summer 2027",
+      "mainCategory": "Sales",
+      "companyName": "Rubrik",
+      "companyLogo": "https://assets.tryremotely.com/gm53k2ue3xtnaaqrde9dt1x4q468",
+      "jobType": "Internship",
+      "workModel": "On site",
+      "seniorityLevel": "Intern",
+      "minSalary": 30,
+      "maxSalary": 32,
+      "currency": "USD",
+      "locations": [
+        "Austin"
+      ],
+      "tags": [
+        "Salesforce",
+        "Outreach",
+        "Prospecting",
+        "Cold Calling",
+        "Cybersecurity",
+        "Lead Generation",
+        "Email Outreach"
+      ],
+      "description": "<h3>📋 Description</h3><ul><li>Research high-potential enterprise accounts and personalize outreach</li><li>Make 50-100 daily outbound and inbound touches</li><li>Follow up on Marketing-generated inbound leads</li><li>Manage leads and activity in Salesforce and Outreach</li><li>Partner with field sales on account strategies</li><li>Stay current on cybersecurity trends and competitive landscape</li></ul><h3>🎯 Requirements</h3><ul><li>Currently pursuing a Bachelor&#39;s degree</li><li>Graduating December 2027 or Spring 2028</li><li>Available full-time for 12-week program</li><li>In-office 4 days a week</li><li>Team player, proactive, curious, growth mindset</li><li>Able to learn technical concepts quickly</li></ul><h3>🎁 Benefits</h3><ul><li>Free mental health services</li><li>Lunch stipend</li><li>Optional 401K benefits</li><li>Company-wide intern presentations</li><li>Intern swag</li><li>Networking and social events</li></ul>",
+      "pubDate": 1797625257,
+      "expiryDate": 1800217257,
+      "applicationLink": "https://tryremotely.com/job/sales-development-representative-internship-summer-2027-8398407",
+      "guid": "https://tryremotely.com/job/sales-development-representative-internship-summer-2027-8398407"
+    },
+    {
+      "slug": "chief-information-officer-cio-9af277eec083",
+      "title": "Chief Information Officer (CIO)",
+      "mainCategory": "Engineering",
+      "companyName": "CampusWorks, Inc.",
+      "companyLogo": "https://assets.tryremotely.com/jwsm8t3n1a4o69m8j8g54iap4jum",
+      "jobType": "Full time",
+      "workModel": "On site",
+      "seniorityLevel": "Executive",
+      "minSalary": 155000,
+      "maxSalary": 175000,
+      "currency": "USD",
+      "locations": [
+        "Worldwide"
+      ],
+      "tags": [
+        "Vendor Management",
+        "Budgeting",
+        "Infrastructure",
+        "IT Governance",
+        "Network Operations",
+        "Administrative Systems",
+        "Academic Technologies",
+        "Instructional Technologies"
+      ],
+      "description": "<h3>📋 Description</h3><ul><li>Develop and maintain a strong, positive relationship with the client</li><li>Establish a collaborative working relationship with institutional constituents</li><li>Communicate regularly with institution leadership on significant site issues and successes, risks</li><li>Provide executive-level strategic guidance and thought leadership in infrastructure and network</li><li>Develop and recommend information technology policies to ensure the appropriate acquisition, use</li><li>Serve as a technology advocate by promoting the use, support, and realization of innovative</li></ul><h3>🎯 Requirements</h3><ul><li>A Bachelor’s degree in IT, CIS, or a related field</li><li>3 to 5 years of Higher Education experience in a senior level IT role</li><li>Demonstrated ability to develop and implement IT strategies, tactical plans, and annual work plans</li><li>Solid understanding of budgeting and business operations</li><li>Experience in negotiating vendor relationships and contracts</li><li>Excellent organizational and leadership skills</li></ul><h3>🎁 Benefits</h3><ul><li>Competitive pay</li><li>Robust benefits for full-time employees</li><li>Professional development opportunities</li><li>Meaningful work</li><li>Virtual and onsite workplace</li><li>Flexibility</li></ul>",
+      "pubDate": 1797625169,
+      "expiryDate": 1800217169,
+      "applicationLink": "https://tryremotely.com/job/chief-information-officer-cio-9af277eec083",
+      "guid": "https://tryremotely.com/job/chief-information-officer-cio-9af277eec083"
+    },
+    {
+      "slug": "auditor-de-campo-744000167957579",
+      "title": "Auditor de Campo",
+      "mainCategory": "Operations",
+      "companyName": "NielsenIQ",
+      "companyLogo": "https://assets.tryremotely.com/w4i71a3n70rfbvfts9fa0zhgca0r",
+      "jobType": "Full time",
+      "workModel": "On site",
+      "seniorityLevel": "Mid",
+      "minSalary": 9582,
+      "maxSalary": 9582,
+      "currency": "MXN",
+      "locations": [
+        "Chiapas"
+      ],
+      "tags": [
+        "Android",
+        "Ventas",
+        "Office",
+        "Computación"
+      ],
+      "description": "<h3>📋 Description</h3><ul><li>Visita a tiendas de conveniencia/de la esquina</li><li>Capturar características del producto (tamaño, medida, precio, etc)</li><li>Escanear códigos de barra y validar información capturada con hand held</li><li>Realizar inventario en existencia de tienda (punto de auditoría)</li><li>Llenar bitácora de seguimiento con información de tickets de compra de proveedores</li><li>Integrar nuevas tiendas para que formen parte de la muestra de estudio y se conviertan en un nuevo</li></ul><h3>🎯 Requirements</h3><ul><li>Escolaridad mínima – Secundaria terminada</li><li>Deseable Experiencia– Ventas, posiciones operativas (almacenista, chofer, cajeros, etc) y trabajo</li><li>Deseable Conocimientos básicos en computación (paquetería Office)</li><li>Deseable Conocimientos básicos en sistema operativo android</li><li>Resiliencia</li><li>Manejo de conflictos</li></ul><h3>🎁 Benefits</h3><ul><li>Flexible working environment</li><li>Volunteer time off</li><li>LinkedIn Learning</li><li>Employee-Assistance-Program (EAP)</li><li>Apoyo de transporte de $650</li></ul>",
+      "pubDate": 1797625031,
+      "expiryDate": 1800217031,
+      "applicationLink": "https://tryremotely.com/job/auditor-de-campo-744000167957579",
+      "guid": "https://tryremotely.com/job/auditor-de-campo-744000167957579"
+    },
+    {
+      "slug": "stagiaire-en-developpement-logiciel-ete-2027-2986ca069ebf",
+      "title": "Stagiaire en développement logiciel - Été 2027",
+      "mainCategory": "Engineering",
+      "companyName": "Mirego",
+      "companyLogo": "https://assets.tryremotely.com/ilzh57ecsaa8vqpggpawlgbu7w0g",
+      "jobType": "Full time",
+      "workModel": "Hybrid",
+      "seniorityLevel": "Intern",
+      "minSalary": null,
+      "maxSalary": null,
+      "currency": "CAD",
+      "locations": [
+        "Worldwide"
+      ],
+      "tags": [
+        "Java",
+        "React Native",
+        "Kotlin",
+        "Swift",
+        "Android SDK",
+        "Xcode",
+        "Kotlin Multiplatform"
+      ],
+      "description": "<h3>📋 Description</h3><ul><li>Utiliser des technologies et des outils dernier cri pour développer des applications web ou mobiles</li><li>Évoluer dans différents environnements de travail : Kotlin Multiplatform en mobile cross-platform</li><li>Livrer des contributions réelles au produit, jusqu’en production, avec les tests et les revues de</li><li>Prendre part à une gestion de projet agile, soutenue par nos outils de communication, de</li><li>Travailler avec des développeur·euses, des gestionnaires de produit, des chargé(es) de projets, des</li></ul><h3>🎯 Requirements</h3><ul><li>Démontrer dans la candidature que tu es passionné(e)</li><li>Avoir déjà mené des projets autres que ceux exigés par le programme d’études.</li><li>Désirer continuer d’apprendre, même après la fin des études.</li><li>Accueillir la rétroaction comme une occasion d&#39;apprendre.</li><li>Avoir un intérêt à long terme pour Mirego.</li><li>Être finissant(e).</li></ul>",
+      "pubDate": 1797624959,
+      "expiryDate": 1800216959,
+      "applicationLink": "https://tryremotely.com/job/stagiaire-en-developpement-logiciel-ete-2027-2986ca069ebf",
+      "guid": "https://tryremotely.com/job/stagiaire-en-developpement-logiciel-ete-2027-2986ca069ebf"
+    },
+    {
+      "slug": "assistant-principal-of-student-support-744000167954874",
+      "title": "Assistant Principal of Student Support",
+      "mainCategory": "Operations",
+      "companyName": "KIPP",
+      "companyLogo": "https://assets.tryremotely.com/slocvb1i881frshg6mqpv72cp5n4",
+      "jobType": "Full time",
+      "workModel": "On site",
+      "seniorityLevel": "Mid",
+      "minSalary": 101500,
+      "maxSalary": 128500,
+      "currency": "USD",
+      "locations": [
+        "Philadelphia"
+      ],
+      "tags": [
+        "Data Analysis",
+        "leadership",
+        "Special Education",
+        "Instructional Coaching",
+        "MTSS",
+        "IEP Compliance",
+        "Social Worker management",
+        "Urban Teaching"
+      ],
+      "description": "<h3>📋 Description</h3><ul><li>Lead School Based Special Education &amp; Student Support Programming</li><li>Coaching, Developing &amp; Managing Teachers and Others</li><li>Transformational Leadership and Fostering a Strong School Community</li></ul><h3>🎯 Requirements</h3><ul><li>Highly Qualified status as defined by the Pennsylvania Department of Education</li><li>2+ years of full-time special education teaching experience in an urban setting, with a track</li><li>1+ years of experience coaching and developing teachers (as an AP, Instructional Coach, or like</li><li>Bachelor&#39;s degree</li><li>Exceptional relationship-building and interpersonal skills, with the ability to connect quickly and</li><li>Strong data analysis skills and the ability to use insights to drive decisions and improve systems</li></ul><h3>🎁 Benefits</h3><ul><li>Comprehensive health benefits package (including vision and dental, a telehealth option, and</li><li>403B matching program for retirement savings</li><li>Performance-based bonuses</li><li>Professional development and leadership pathways</li><li>Whole-person support through coaching, mental health resources, wellness initiatives, and</li></ul>",
+      "pubDate": 1797624849,
+      "expiryDate": 1800216849,
+      "applicationLink": "https://tryremotely.com/job/assistant-principal-of-student-support-744000167954874",
+      "guid": "https://tryremotely.com/job/assistant-principal-of-student-support-744000167954874"
+    },
+    {
+      "slug": "software-engineer-ii-kibana-platform-security-8501889",
+      "title": "Software Engineer II - Kibana Platform Security",
+      "mainCategory": "Engineering",
+      "companyName": "Elastic",
+      "companyLogo": "https://assets.tryremotely.com/3wf81xdkpk4shrc2pson11f27yh7",
+      "jobType": "Full time",
+      "workModel": "Remote",
+      "seniorityLevel": "Mid",
+      "minSalary": 46500,
+      "maxSalary": 73600,
+      "currency": "EUR",
+      "locations": [
+        "Europe"
+      ],
+      "tags": [
+        "Software Engineering",
+        "Security",
+        "Node.js",
+        "Javascript",
+        "Cloud",
+        "TypeScript",
+        "API",
+        "CSP"
+      ],
+      "description": "<h3>📋 Description</h3><ul><li>Implement and contribute to the design of security-related product features and services.</li><li>Work across a codebase of UX, APIs, and services on both the client and server side, contributing</li><li>Participate in code reviews to identify security weaknesses, help ensure coding standards and</li><li>Build automated tools that scan for vulnerabilities and generate reports, and recommend how to</li><li>Break down well-defined problems into tasks, own small components, and propose technical solutions</li><li>Collaborate with Product managers and application teams that rely on security capabilities of the</li></ul><h3>🎯 Requirements</h3><ul><li>3+ years of software application development.</li><li>Experience with TypeScript, JavaScript, and Node.js, and willing to learn those that are missing.</li><li>Solid understanding of programming fundamentals, including data structures and algorithms.</li><li>Knowledge of web application security, including single sign-on technologies and role-based access</li><li>Knowledge of secure coding best practices and vulnerability assessment methodologies.</li><li>Ability to work autonomously on moderately ambiguous problems and to ask for help on the most</li></ul><h3>🎁 Benefits</h3><ul><li>Competitive pay based on the work you do here and not your previous salary</li><li>Health coverage for you and your family in many locations</li><li>Ability to craft your calendar with flexible locations and schedules for many roles</li><li>Generous number of vacation days each year</li><li>Increase your impact - We match up to $2000 (or local currency equivalent) for financial donations</li><li>Up to 40 hours each year to use toward volunteer projects you love</li></ul>",
+      "pubDate": 1797624585,
+      "expiryDate": 1800216585,
+      "applicationLink": "https://tryremotely.com/job/software-engineer-ii-kibana-platform-security-8501889",
+      "guid": "https://tryremotely.com/job/software-engineer-ii-kibana-platform-security-8501889"
+    },
+    {
+      "slug": "account-manager-5515122008",
+      "title": "Account Manager",
+      "mainCategory": "Sales",
+      "companyName": "inKind",
+      "companyLogo": "https://assets.tryremotely.com/tc32nzq6sigfgtfgt4zab84b1nja",
+      "jobType": "Full time",
+      "workModel": "On site",
+      "seniorityLevel": "Mid",
+      "minSalary": 85000,
+      "maxSalary": 85000,
+      "currency": "USD",
+      "locations": [
+        "Austin"
+      ],
+      "tags": [
+        "crm",
+        "Salesforce",
+        "Sales",
+        "SaaS",
+        "Hospitality"
+      ],
+      "description": "<h3>📋 Description</h3><ul><li>Identify and develop new business opportunities within existing accounts, including upselling and</li><li>Act as a trusted partner and subject matter expert to existing and future restaurant partners.</li><li>Understand partner needs and business objectives to proactively and successfully identify and</li><li>Act as a liaison between the partner and internal teams (e.g., Product, Support, Engineering) to</li><li>Stay up-to-date with industry trends, competitor activities, and new product offerings to better</li><li>Accurately track and update communications in Salesforce in real time.</li></ul><h3>🎯 Requirements</h3><ul><li>3+ years in a client-facing relationship management, operations, or support role, preferably in</li><li>Possess a strong appetite for innovative technology, fast-changing business environment, and data</li><li>Demonstrate analytical skills with market trends, partner performance, and competitor analysis to</li><li>Experience with Salesforce, ServiceNow, or other CRM tools.</li></ul><h3>🎁 Benefits</h3><ul><li>Generous PTO and company holiday policy + company paid Short Term Disability.</li><li>100% employer covered health and dental insurance for direct employees (higher tier coverage</li><li>Child Care Benefits and generous parental leave.</li><li>Dog-friendly workspace in a secure building with great views of downtown Austin.</li><li>Daily lunches and snacks.</li></ul>",
+      "pubDate": 1797624451,
+      "expiryDate": 1800216451,
+      "applicationLink": "https://tryremotely.com/job/account-manager-5515122008",
+      "guid": "https://tryremotely.com/job/account-manager-5515122008"
+    },
+    {
+      "slug": "customer-success-manager-german-speaking-52249180a38c",
+      "title": "Customer Success Manager (German-speaking)",
+      "mainCategory": "Customer Support",
+      "companyName": "Frontify",
+      "companyLogo": "https://assets.tryremotely.com/no4xatlprux5gvq8l3xgyjszkw8e",
+      "jobType": "Full time",
+      "workModel": "Remote",
+      "seniorityLevel": "Senior manager",
+      "minSalary": null,
+      "maxSalary": null,
+      "currency": "CHF",
+      "locations": [
+        "St. Gallen"
+      ],
+      "tags": [
+        "Customer Success",
+        "Onboarding"
+      ],
+      "description": "<h3>📋 Description</h3><ul><li>Guide new customers through onboarding and provide training to help them get the most from Frontify.</li><li>Build long-term relationships with key stakeholders through regular check-ins, feedback, and</li><li>Act as a primary contact for customer questions and issues, coordinating timely resolutions.</li><li>Monitor product usage, identify opportunities to increase adoption, and recommend practical next</li><li>Manage renewals and identify opportunities to grow accounts through upselling and cross-selling.</li><li>Connect Frontify&#39;s capabilities to each customer&#39;s business goals.</li></ul><h3>🎯 Requirements</h3><ul><li>Based anywhere in Switzerland, with the flexibility and interest to visit our St. Gallen office</li><li>3+ years of experience in Customer Success, Account Management, or Business Development, ideally in</li><li>Experience onboarding customers and improving product adoption, engagement, and satisfaction.</li><li>An understanding of customer success metrics such as adoption rate, net revenue retention, customer</li><li>Clear communication skills and an ability to build trusted relationships with customers and</li><li>Comfort working in a tech environment, with an interest in automation.</li></ul><h3>🎁 Benefits</h3><ul><li>A minimum of 25 days annual leave per year</li><li>Parental, family care, and bereavement leave</li><li>Daily sickness benefits and accident insurance</li><li>Paid educational and wellbeing days off</li><li>Wellbeing, learning and development, and commuter allowance</li><li>Home office setup budget</li></ul>",
+      "pubDate": 1797624381,
+      "expiryDate": 1800216381,
+      "applicationLink": "https://tryremotely.com/job/customer-success-manager-german-speaking-52249180a38c",
+      "guid": "https://tryremotely.com/job/customer-success-manager-german-speaking-52249180a38c"
+    },
+    {
+      "slug": "senior-partner-sales-director-pwc-8501647",
+      "title": "Senior Partner Sales Director-PWC",
+      "mainCategory": "Sales",
+      "companyName": "Appian",
+      "companyLogo": "https://assets.tryremotely.com/8ngbe1gu75xms9cgt53y8tg5qget",
+      "jobType": "Full time",
+      "workModel": "On site",
+      "seniorityLevel": "Senior",
+      "minSalary": 175000,
+      "maxSalary": 350000,
+      "currency": "USD",
+      "locations": [
+        "Boston"
+      ],
+      "tags": [
+        "SaaS",
+        "Enterprise Software",
+        "Solution Selling",
+        "channel sales",
+        "strategic alliances",
+        "Global Systems Integrators",
+        "BPO",
+        "Business Process Automation"
+      ],
+      "description": "<h3>📋 Description</h3><ul><li>Drive strategic business development opportunities to build, track, and scale a massive</li><li>Oversee the development, creation, and joint go-to-market (GTM) strategy for complex partner</li><li>Connect internal Appian sales teams with partner account executives to execute collaborative</li><li>Lead the establishment and maturity of dedicated Appian delivery practices within strategic GSI</li><li>Educate partner ecosystems on the technical and commercial advantages of Appian&#39;s platform, driving</li><li>Orchestrate multi-departmental solution sales campaigns while implementing competitive strategies</li></ul><h3>🎯 Requirements</h3><ul><li>Minimum of a Bachelor’s Degree in Computer Science, Business Administration, or a related</li><li>20+ years of relevant enterprise software experience, featuring significant success in a</li><li>Specific, demonstrable experience successfully managing, scaling, and growing partner business</li><li>Proven success building software-centric services, delivery practices, and business development</li><li>Strong working knowledge of business process automation frameworks, solution selling methodologies</li><li>Ability to travel frequently for in-person workshops, partner briefings, and executive alignment</li></ul><h3>🎁 Benefits</h3><ul><li>401(k) plan with company match</li><li>Flexible time off</li><li>Paid parental leave</li><li>Medical, dental, and vision plans</li><li>Life insurance</li><li>Disability insurance</li></ul>",
+      "pubDate": 1797624245,
+      "expiryDate": 1800216245,
+      "applicationLink": "https://tryremotely.com/job/senior-partner-sales-director-pwc-8501647",
+      "guid": "https://tryremotely.com/job/senior-partner-sales-director-pwc-8501647"
+    },
+    {
+      "slug": "staff-product-manager-open-banking-8237469003",
+      "title": "Staff Product Manager, Open Banking",
+      "mainCategory": "Product",
+      "companyName": "Affirm",
+      "companyLogo": "https://assets.tryremotely.com/pfxq2bflawyl6jw2l7qmh6ctydpv",
+      "jobType": "Full time",
+      "workModel": "Remote",
+      "seniorityLevel": "Staff",
+      "minSalary": 230000,
+      "maxSalary": 290000,
+      "currency": "USD",
+      "locations": [
+        "North America"
+      ],
+      "tags": [
+        "product management",
+        "payments",
+        "Fintech",
+        "Data Analysis",
+        "AI",
+        "Credit",
+        "Design",
+        "open banking"
+      ],
+      "description": "<h3>📋 Description</h3><ul><li>Focus on the customer, using research and financial data to uncover barriers to accessing credit</li><li>Create customer experiences that make connecting a bank account and using Affirm easier, working</li><li>Design and run experiments to understand how financial data can improve credit decisions</li><li>Shape how financial data supports new use cases, working with Risk and Policy partners to balance</li><li>Be a trusted partner to Product, Engineering, Analytics, Risk, Finance, Design, and Partnerships</li><li>Drive an ambitious roadmap that delivers customer and business outcomes by identifying the</li></ul><h3>🎯 Requirements</h3><ul><li>7+ years of product management experience</li><li>Analytical rigor: you are comfortable in the data and use experiment results and customer research</li><li>Curiosity about customers: you have strong instincts for where an experience breaks down and the</li><li>Leverage AI: you are able to utilize AI to do your own analysis, build hypotheses, and prototype</li><li>Experience holding informed conversations with engineers about how systems work and tradeoffs</li><li>A track record of taking products from discovery through launch and iteration, including turning</li></ul><h3>🎁 Benefits</h3><ul><li>Equity rewards</li><li>Monthly stipends for health, wellness and tech spending</li><li>100% subsidized medical coverage, dental and vision for you and your dependents</li><li>Flexible time off and generous holiday calendars</li><li>Employee stock purchase plan (ESPP)</li></ul>",
+      "pubDate": 1797624155,
+      "expiryDate": 1800216155,
+      "applicationLink": "https://tryremotely.com/job/staff-product-manager-open-banking-8237469003",
+      "guid": "https://tryremotely.com/job/staff-product-manager-open-banking-8237469003"
+    },
+    {
+      "slug": "warehouse-attendant-3743990017544006",
+      "title": "Warehouse Attendant",
+      "mainCategory": "Operations",
+      "companyName": "AbbVie",
+      "companyLogo": "https://assets.tryremotely.com/k3ifwy93fqcdkdsw149uve0sey4q",
+      "jobType": "Full time",
+      "workModel": "On site",
+      "seniorityLevel": "Entry level",
+      "minSalary": 18,
+      "maxSalary": 34,
+      "currency": "USD",
+      "locations": [
+        "Worldwide"
+      ],
+      "tags": [
+        "Warehouse Management",
+        "SAP",
+        "Inventory Control",
+        "forklift",
+        "EPA",
+        "Hazardous Materials",
+        "DOT compliance",
+        "CDA"
+      ],
+      "description": "<h3>📋 Description</h3><ul><li>Support the scientific stockroom onsite one-stop shopping solution for consumables, non-capital</li><li>Facilitate open communications and teamwork between stockroom personnel and scientific community to</li><li>Strictly adhere to company policies and assist with training stockroom staff on procedures related</li><li>Handle and assist with training / compliance with processing solvents, biologics, drug compounds</li><li>Fulfill large daily pickup volumes of laboratory hazardous wastes (solvent, chemical, medical) from</li><li>Oversee and perform fill / track liquid nitrogen dewars, acetone, cryogenic liquids, and deliver</li></ul><h3>🎯 Requirements</h3><ul><li>High school diploma or GED</li><li>Forklift/portable hand truck certification required</li><li>Ability to lift up to 50 pounds on a consistent basis</li><li>Knowledge of Purchasing policies, procurement, laboratory / warehouse inventory management systems</li><li>Controlled Drug Agent (CDA), EPA/RCRA and DOT 49 CFR certifications (sign compliance documents)</li><li>Ability to be certified to drive trucks up to 10,000 pounds and drive vans on public roads</li></ul><h3>🎁 Benefits</h3><ul><li>Comprehensive package of benefits including paid time off (vacation, holidays, sick)</li><li>Eligible to participate in short-term incentive programs.</li></ul>",
+      "pubDate": 1797624144,
+      "expiryDate": 1800216144,
+      "applicationLink": "https://tryremotely.com/job/warehouse-attendant-3743990017544006",
+      "guid": "https://tryremotely.com/job/warehouse-attendant-3743990017544006"
+    },
+    {
+      "slug": "associate-manager-integrated-marketing-nba-2k-8232114003",
+      "title": "Associate Manager, Integrated Marketing, NBA 2K",
+      "mainCategory": "Marketing",
+      "companyName": "2K",
+      "companyLogo": "https://assets.tryremotely.com/5ldyr37su5vzvu8r7r0uth44nbur",
+      "jobType": "Full time",
+      "workModel": "On site",
+      "seniorityLevel": "Mid",
+      "minSalary": 81600,
+      "maxSalary": 120780,
+      "currency": "USD",
+      "locations": [
+        "Worldwide"
+      ],
+      "tags": [
+        "forecasting",
+        "Marketing",
+        "Project Management",
+        "PoS",
+        "Budget Management",
+        "Spreadsheets",
+        "Asset Management",
+        "Invoices"
+      ],
+      "description": "<h3>📋 Description</h3><ul><li>Support Budget &amp;amp; POs: Run the team&#39;s budget day to day, including POs, invoices, spend</li><li>Drive Asset Production: Manage asset production and versioning with Creative and Player Services</li><li>Keep Projects on Track: Maintain the team tracker and workback schedules so everyone knows what&#39;s</li><li>Support the Whole Team: Jump in wherever the team needs you, from launch and Tip-Off through</li></ul><h3>🎯 Requirements</h3><ul><li>2+ years in marketing, project management, or operations, ideally at an agency or in sports</li><li>Reliable teammate who follows through and gets the job done well.</li><li>Comfortable switching between very different projects, sometimes in the same day.</li><li>Excited to get exposure across all of marketing and take on new challenges.</li><li>Detail-Oriented: Every PO, asset, and deadline tracked, with consistent follow-up.</li><li>Comfortable with Numbers: Experience with budgets, POs, or forecasting, plus strong spreadsheet</li></ul><h3>🎁 Benefits</h3><ul><li>Medical, financial, and/or other benefits</li><li>Bonus and/or equity awards (for regular roles)</li><li>Reasonable accommodation for qualified individuals with disabilities</li></ul>",
+      "pubDate": 1797624132,
+      "expiryDate": 1800216132,
+      "applicationLink": "https://tryremotely.com/job/associate-manager-integrated-marketing-nba-2k-8232114003",
+      "guid": "https://tryremotely.com/job/associate-manager-integrated-marketing-nba-2k-8232114003"
+    }
+  ]
+}

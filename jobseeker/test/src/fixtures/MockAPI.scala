@@ -81,35 +81,9 @@ package object mockapi:
           typed.copy(body = body.getBytes(Charset.UTF_8))
 
         def sourceBytes(src: io.Source): Response =
-          // The in-memory encoding that Java uses for Chars is UTF-16. This give us 2^16 single-unit characters
-          // to work with, which just covers the Basic Multilingual Plane. For symbols, notation, emoji, and
-          // special characters, UTF-16 needs to reserve a section of it's encodings to indicate surrogate pairs,
-          // which effectively doubles the number of code points it can render. There is no consecpt of surrogate
-          // tripples.
-          //
-          // A single Java/Scala character is a single 16-bit word, which means Java will split surrogate pairs.
-          // So, in Java, some characters span 2 Chars, and in order correctly re-encode the character, we need
-          // both Chars.
-          //
-          // This is why CharrsetEncode.encode takes a CharBuffer instead of single chars, and also why it
-          // returns a byte array.
-          //
-          // UTF-8 is SO MUCH BETTER! Each Char would be a chain of bytes. UTF-8 is so well-behaved that
-          // you can chunk the stream arbitrarily. UTF-16 requires that you always send an even number of
-          // bytes.
-          val encoder = Charset.UTF_8.newEncoder()
-          val pendingHighSurrogate = mutable.ArrayBuffer[Char]()
-          val bytes: Iterator[Byte] = src.iterator.flatMap: chr =>
-            if pendingHighSurrogate.nonEmpty then
-              val high = pendingHighSurrogate.head
-              pendingHighSurrogate.remove(0)
-              encoder.encode(CharBuffer.wrap(Array(high, chr))).array().iterator
-            else if Character.isHighSurrogate(chr) then
-              pendingHighSurrogate += chr
-              Iterator.empty[Byte]
-            else
-              // in most cases, we can just re-encode the UTF-16 char on it's own
-              encoder.encode(CharBuffer.wrap(Array(chr))).array().iterator
+          val bytes = src.getLines().flatMap { line =>
+            line.getBytes(Charset.UTF_8)
+          }
           typed.copy(body = bytes.toArray)
 
         def textFile(path: String): Response =
