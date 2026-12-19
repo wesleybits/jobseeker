@@ -61,7 +61,8 @@ object RemotelySourceAdapterSuite extends TestSuite:
   def listing(
       slug: String = "scala-dev",
       title: String = "Scala Developer",
-      description: Option[String] = None
+      description: Option[String] = None,
+      pubDate: Option[Long] = None
   ): JobListing =
     JobListing(
       slug = slug,
@@ -69,7 +70,8 @@ object RemotelySourceAdapterSuite extends TestSuite:
       companyName = "Acme Corp",
       applicationLink = s"https://tryremotely.com/job/$slug",
       guid = Some(s"https://tryremotely.com/job/$slug"),
-      description = description)
+      description = description,
+      pubDate = pubDate)
 
   def listingsResponse(
       jobs: Seq[JobListing],
@@ -195,6 +197,35 @@ object RemotelySourceAdapterSuite extends TestSuite:
         // the listing whose detail offered no description is still
         // extracted, just without one
         assert(postings(2).description == "")
+
+    // ------------------------------------------------------------------
+    // publishDate: documented on the JobPosting model as the ISO-8601
+    // datetime of publication, None when the source provides nothing.
+    // Remotely carries pubDate as Unix seconds.
+    //
+    // Both listings carry a description so the detail endpoint is never
+    // consulted; this test covers the pubDate mapping, not the detail fetch,
+    // and extract must not reach out to the network for it.
+    // ------------------------------------------------------------------
+    test("publishDate maps pubDate to an ISO-8601 datetime, or None when absent"):
+      // Reminder: extra calls to the Remotely API happen if a listing has no description
+      // BE SURE THESE ARE DEFINED FOR OTHER TESTS!
+      // 2026-12-18T09:00:00Z
+      val dated = listing(
+        slug = "scala-dev",
+        description = Some(
+          "<p>Write Scala all day! Kegerator available, unlocks after 4PM. It locks after 6; if you want beer, buy it yourself.</p>"),
+        pubDate = Some(1797584400L))
+      val undated = listing(
+        slug = "rust-eng",
+        description = Some("<p>Write Rust all day</p>"))
+
+      val content = listingsResponse(Vector(dated, undated))
+      val (postings, failures) = extractFor(baseConfig, content)
+      assert(failures.isEmpty)
+      assert(postings.length == 2)
+      assert(postings.head.publishDate.contains("2026-12-18T09:00:00Z"))
+      assert(postings(1).publishDate.isEmpty)
 
     // ------------------------------------------------------------------
     // End to end: fetch through the mock API, then extract.

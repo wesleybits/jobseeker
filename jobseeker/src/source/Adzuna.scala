@@ -87,7 +87,15 @@ class Adzuna(config: Config) extends SourceAdapter[schemas.JobSearchResults, sch
       source = SourceTag.Adzuna(config.tag),
       stableId = stableId,
       title = post.title,
-      jobPostUrl = post.redirect_url.getOrElse(""))
+      jobPostUrl = post.redirect_url.getOrElse(""),
+      publishDate = extractPublishDate(post))
+
+  /** Map Adzuna's created timestamp onto the core publishDate. Adzuna
+    * documents created as a required ISO 8601 date-time string, so it is
+    * passed through verbatim; a blank value is treated as absent.
+    */
+  private def extractPublishDate(post: schemas.Job): Option[String] =
+    Option(post.created.trim).filter(_.nonEmpty)
 
   /** Map the Adzuna contract fields onto the core Attendance model. Adzuna
     * doesn't expose remote/hybrid status, so OnSite is the default.

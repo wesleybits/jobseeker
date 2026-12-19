@@ -33,6 +33,11 @@ import scala.caps.Read
   *   The job post title, which would also be the title of the open position
   * @param jobPostUrl
   *   URL of the job description itself
+  * @param publishDate
+  *   An ISO-8086 style datetime of when the post was published. For emails,
+  *   This would be the date the email was received. For RSS, this would be the
+  *   date this appeared in the stream. For APIs, this should be the best-fit
+  *   field available in it's return structures. Use `None` of nothing applies.
   */
 case class JobPosting(
     attendance: Attendance,
@@ -45,7 +50,8 @@ case class JobPosting(
     source: SourceTag,
     stableId: Vector[Byte],
     title: String,
-    jobPostUrl: String
+    jobPostUrl: String,
+    publishDate: Option[String]
 ) derives ReadWriter
 
 /** Company info

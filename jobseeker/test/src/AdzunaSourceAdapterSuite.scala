@@ -290,6 +290,13 @@ object AdzunaSourceAdapterSuite extends TestSuite:
       // anything unrecognized defaults to the US
       assert(countryFor("FR") == Country.US)
 
+    test("publishDate carries Adzuna's created timestamp verbatim"):
+      // Adzuna documents created as a required ISO 8601 date-time string;
+      // the adapter passes it through unchanged for the cache's posted_day
+      val job = makeJob()
+      val (postings, _) = extractFor(baseConfig, results(job))
+      assert(postings.head.publishDate.contains("2026-12-18T09:00:00Z"))
+
     // ------------------------------------------------------------------
     // End to end: fetch through the mock API, then extract.
     // ------------------------------------------------------------------

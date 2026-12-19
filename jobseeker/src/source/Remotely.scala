@@ -10,6 +10,7 @@ import upickle.default.{write}
 import jobseeker.core.remotely.schemas, schemas.given, schemas.{JobListing}
 import jobseeker.core.remotely.{Client, Config, WorkModel}
 import jobseeker.core.*
+  import java.time.Instant
 
   /** Source adapter for the Remotely job listings API.
   *
@@ -156,6 +157,15 @@ class Remotely(config: Config) extends SourceAdapter[schemas.JobListingsResponse
 
     loop(kept)
 
+  /** Map a listing's publication timestamp onto the core publishDate.
+    * Remotely's pubDate is an optional Unix seconds timestamp; postings
+    * without one carry None, since the cache's fuzzy dedupe window has no
+    * date to compare in that case.
+    */
+  private def extractPublishDate(listing: schemas.JobListing): Option[String] =
+    listing.pubDate.map(epoch =>
+      Instant.ofEpochSecond(epoch).toString)
+
   /** Build a JobPosting from a schemas.JobListing and its (detail-fetched)
     * HTML description. Called only from within a Try so extract can never
     * throw.
@@ -176,7 +186,9 @@ class Remotely(config: Config) extends SourceAdapter[schemas.JobListingsResponse
       source = SourceTag.Remotely(config.tag),
       stableId = stableId,
       title = listing.title,
-      jobPostUrl = listing.applicationLink)
+      jobPostUrl = listing.applicationLink,
+      publishDate = extractPublishDate(listing)
+    )
 
   /** Map a listing's workModel onto the core Attendance model. Remote and
     * Hybrid map directly; anything else, including listings that don't
