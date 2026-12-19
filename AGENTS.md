@@ -26,6 +26,13 @@
   - If you need stderr output, the `2>&1` redirect is supported to add stderr
     to stdout.
 
+## Agent/User Agreement
+
+- The User agrees to not touch the filesystem while you're working.
+- Stop and raise it if you doubt the project's state.
+- Re-read files you're about to edit or write code against, rather than
+  trusting an attachment as current.
+
 ## Useful Commands
 
 - To build jobseeker, use `mill --no-server jobseeker.compile 2>&1`
