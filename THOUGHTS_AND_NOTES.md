@@ -242,8 +242,9 @@ definitely thrash again. Finish the task yourself, because you should...
 
 8. **NEVER** ask an agent to do something you don't know how to do yourself. If
 the agent thrashes on a task, it's safe to think it'll thrash on that same task
-again. These things have their limitations, and their ability to adapt well to
-unpredictable circumstances is very limited.
+again. If need be, do research on how something is done, so you're aware of how
+the agent will approach it, or discuss how it's done with the AI in a normal
+chat before giving it agent tools to get started.
 
 ## Specific Notes: Adventures in SQL
 
@@ -279,10 +280,35 @@ interpreter quirks. Turns out SQLite doesn't like mixing column definitions with
 `CHECK`s, then last `UNIQUE`s. Qwen, however, convinced itself that SQLite
 didn't like mid-statement line comments, since it found that SQLite will still
 terminate a statement with a `;` in a comment. As a kindness, I helped Qwen
-solve this mystery, then cleared its context.
+solve this mystery, then cleared its context because it was getting really full.
 
-So, as a lesson, it's often useful to pay attention to your agent, and when they
+As a lesson, it's often useful to pay attention to your agent, and when they
 start grinding, stop them and ask for an immediate update. That'll give you a
 chance to discover the one thing you didn't predict, and will allow you to finish
 on your own. Telling the agent this will trigger a hand-off of sorts, where they'll
 explain what was done, and what needs to happen next to finish up.
+
+## Specific Notes: The MVP Catches Up
+
+OK. So. I have a problem following my own advice.
+
+What I should have done: Every time I decided to deviate from the goals listed
+in `docs/MVP.md`, I should have Qwen change that document to reflect my change-of-
+mind in the moment.
+
+What I did: Just kept working. Never did I actually tell Qwen about the design
+change. I just did it.
+
+What happened: Qwen ended up poking around in that file in service of updating
+`CACHE_SCHEMA.md` to reflect our decision to use ANORM over raw JDBC. As a
+consequence, this confused the poor machine so badly that I feared it started
+having an existential crisis on the document's behalf.
+
+I explained to Qwen how I prefer to approach MVP roadmaps, and after finishing
+our changes to `CACHE_SCHEMA.md`, I asked that we bring `MVP.md` to align to how
+I think high-level design documents aught to be written, and to reflect the
+state of the project.
+
+There's no lesson here. I just was sucked into an unplanned meeting answering
+for unrecorded architectural changes. It lasted two hours. If I kept the document
+up-to-date, then it wouldn't have happened at all.
