@@ -18,7 +18,7 @@ object jobseeker extends CommonScalaModule:
   def mvnDeps = Seq(
     mvn"com.lihaoyi::requests:0.9.2",
     mvn"com.lihaoyi::upickle:4.4.3",
-    mvn"org.xerial:sqlite-jdbc:3.55.0",
+    mvn"org.xerial:sqlite-jdbc:3.55.0.0",
     mvn"org.playframework.anorm::anorm:3.1.0",
     mvn"org.jsoup:jsoup:1.24.1"
   )
