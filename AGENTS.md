@@ -37,6 +37,8 @@
 
 - To build jobseeker, use `mill --no-server jobseeker.compile 2>&1`
 - To run Jobseeker's tests, run `mill --no-server jobseeker.test 2>&1`
+- When working on a specific batch of tests, the user will provide a command
+to run just those tests.
 
 ## On Writing Tests
 
@@ -57,3 +59,4 @@
   isn't enough
 - `find` is installed to find files in a directory tree
 - `Powershell 7` is installed to cover for what isn't provided
+- `sqlite3` is available for DB manipulation and SQL testing
