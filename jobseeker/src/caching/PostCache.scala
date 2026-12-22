@@ -43,7 +43,7 @@ class JobPostingCache(config: CacheConfig):
     * @return
     *   The JobPostings we were able to find
     */
-  def load(ids: Vector[String]): Try[Vector[JobPosting]] = ???
+  def load(ids: Vector[Vector[Byte]]): Try[Vector[JobPosting]] = ???
 
   /** Takes a vector of posts and filters out those that already appear in our cache.
     *

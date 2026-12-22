@@ -12,8 +12,9 @@ import upickle.default.given
 import scala.concurrent.{ExecutionContext, Await}
 import scala.concurrent.duration.*
 import java.util.concurrent.Executors
+import java.time.Instant
 
-/** Tests the documented behaviors of jobseeker.source.Remotely, driven
+/** Tests the documented behaviors of jobseeker.source.Remotely
   * against the mock Remotely API. Documented behaviors covered:
   *   - makeRawBytes renders a JobListing to UTF-8 JSON bytes, and an identical
   *     listing can be stably parsed back from those bytes
@@ -199,15 +200,15 @@ object RemotelySourceAdapterSuite extends TestSuite:
         assert(postings(2).description == "")
 
     // ------------------------------------------------------------------
-    // publishDate: documented on the JobPosting model as the ISO-8601
-    // datetime of publication, None when the source provides nothing.
+    // publishDate: documented on the JobPosting model as the Instant of
+    // publication, None when the source provides nothing.
     // Remotely carries pubDate as Unix seconds.
     //
     // Both listings carry a description so the detail endpoint is never
     // consulted; this test covers the pubDate mapping, not the detail fetch,
     // and extract must not reach out to the network for it.
     // ------------------------------------------------------------------
-    test("publishDate maps pubDate to an ISO-8601 datetime, or None when absent"):
+    test("publishDate maps pubDate to an Instant, or None when absent"):
       // Reminder: extra calls to the Remotely API happen if a listing has no description
       // BE SURE THESE ARE DEFINED FOR OTHER TESTS!
       // 2026-12-18T09:00:00Z
@@ -224,7 +225,7 @@ object RemotelySourceAdapterSuite extends TestSuite:
       val (postings, failures) = extractFor(baseConfig, content)
       assert(failures.isEmpty)
       assert(postings.length == 2)
-      assert(postings.head.publishDate.contains("2026-12-18T09:00:00Z"))
+      assert(postings.head.publishDate.contains(Instant.ofEpochSecond(1797584400L)))
       assert(postings(1).publishDate.isEmpty)
 
     // ------------------------------------------------------------------

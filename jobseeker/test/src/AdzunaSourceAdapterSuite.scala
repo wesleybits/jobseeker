@@ -12,8 +12,9 @@ import upickle.default.*
 import scala.concurrent.{ExecutionContext, Await}
 import scala.concurrent.duration.*
 import java.util.concurrent.Executors
+import java.time.Instant
 
-/** Tests the documented behaviors of jobseeker.source.Adzuna, driven against
+/** Tests the documented behaviors of jobseeker.source.Adzuna
   * the mock Adzuna API. Documented behaviors covered:
   *   - makeRawBytes renders a Job to UTF-8 JSON bytes, and an identical Job can
   *     be stably parsed back from those bytes
@@ -290,12 +291,13 @@ object AdzunaSourceAdapterSuite extends TestSuite:
       // anything unrecognized defaults to the US
       assert(countryFor("FR") == Country.US)
 
-    test("publishDate carries Adzuna's created timestamp verbatim"):
+    test("publishDate carries Adzuna's created timestamp as an Instant"):
       // Adzuna documents created as a required ISO 8601 date-time string;
-      // the adapter passes it through unchanged for the cache's posted_day
+      // the adapter parses it into an Instant for the cache's
+      // published_epoch column
       val job = makeJob()
       val (postings, _) = extractFor(baseConfig, results(job))
-      assert(postings.head.publishDate.contains("2026-12-18T09:00:00Z"))
+      assert(postings.head.publishDate.contains(Instant.parse("2026-12-18T09:00:00Z")))
 
     // ------------------------------------------------------------------
     // End to end: fetch through the mock API, then extract.
