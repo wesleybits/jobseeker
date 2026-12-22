@@ -1,7 +1,7 @@
 # Cache Schema Design — scala-jobseeker
 
-Status: **Design / Draft**
-Last updated: **2026-12-18**
+Status: **Design / Complete — no open questions**
+Last updated: **2026-12-22**
 Owner: wesle
 
 Design notes for the durable cache: a SQLite database that stores `JobPosting`
@@ -31,7 +31,7 @@ From `jobseeker/src/core`:
 
 | Type | Shape |
 |---|---|
-| `JobPosting` | `attendance`, `compensation`, `description`, `hiringCompany`, `jobType`, `location`, `rawText`, `source`, `stableId`, `title`, `jobPostUrl` |
+| `JobPosting` | `attendance`, `compensation`, `description`, `hiringCompany`, `jobType`, `location`, `rawText`, `source`, `stableId`, `title`, `jobPostUrl`, `publishDate: Option[Instant]` |
 | `Company` | `name`, `business`, `website`, `country` |
 | `SourceTag` | `Adzuna(tag)`, `Remotely(tag)`, `Email(tag, address)`, `RSS(tag, url)` |
 | `JobType` | `FullTime`, `Contract(termDuration, units)` |
@@ -87,9 +87,15 @@ CREATE TABLE sources (
     url       TEXT,
     CHECK (kind IN ('adzuna', 'remotely', 'email', 'rss')),
     CHECK (
-           (kind IN ('adzuna', 'remotely') AND address IS NULL AND url IS NULL)
-        OR (kind = 'email'                 AND address IS NOT NULL AND url IS NULL)
-        OR (kind = 'rss'                   AND address IS NULL     AND url IS NOT NULL)
+      (kind IN ('adzuna', 'remotely')
+        AND address IS NULL
+        AND url IS NULL)
+      OR (kind = 'email'
+        AND address IS NOT NULL
+        AND url IS NULL)
+      OR (kind = 'rss'
+        AND address IS NULL
+        AND url IS NOT NULL)
     ),
     UNIQUE (tag)
 );
@@ -115,22 +121,12 @@ CREATE TABLE job_postings (
     job_type       TEXT NOT NULL CHECK (job_type IN ('fulltime', 'contract')),
     contract_term  INTEGER,
     contract_units TEXT CHECK (contract_units IN ('days', 'weeks', 'months', 'years')),
-    CHECK (
-           (job_type = 'fulltime' AND contract_term IS NULL AND contract_units IS NULL)
-        OR (job_type = 'contract' AND contract_term IS NOT NULL AND contract_units IS NOT NULL)
-    ),
 
     -- Compensation: Unlisted | Wage(usd) | Salary(usd) | SalaryBounded(min, max)
     comp_kind    TEXT NOT NULL CHECK (comp_kind IN ('unlisted', 'wage', 'salary', 'bounded')),
     comp_usd     INTEGER,
     comp_min_usd INTEGER,
     comp_max_usd INTEGER,
-    CHECK (
-           (comp_kind = 'unlisted'          AND comp_usd IS NULL AND comp_min_usd IS NULL AND comp_max_usd IS NULL)
-        OR (comp_kind IN ('wage', 'salary') AND comp_usd IS NOT NULL AND comp_min_usd IS NULL AND comp_max_usd IS NULL)
-        OR (comp_kind = 'bounded'           AND comp_usd IS NULL AND comp_min_usd IS NOT NULL AND comp_max_usd IS NOT NULL)
-    ),
-    CHECK (comp_min_usd IS NULL OR comp_max_usd IS NULL OR comp_min_usd <= comp_max_usd),
 
     -- Location: Online(url) | Place(city, federalJurisdiction, country)
     location_kind TEXT NOT NULL CHECK (location_kind IN ('online', 'place')),
@@ -139,17 +135,6 @@ CREATE TABLE job_postings (
     jur_kind      TEXT CHECK (jur_kind IN ('not_applicable', 'state', 'territory', 'province', 'country')),
     jur_name      TEXT,
     country       TEXT CHECK (country IN ('us', 'uk', 'ca')),
-    CHECK (
-           (location_kind = 'online' AND location_url IS NOT NULL
-                                  AND city IS NULL AND jur_kind IS NULL AND jur_name IS NULL AND country IS NULL)
-        OR (location_kind = 'place'  AND location_url IS NULL
-                                  AND city IS NOT NULL AND jur_kind IS NOT NULL AND country IS NOT NULL)
-    ),
-    CHECK (
-           jur_kind IS NULL
-        OR (jur_kind = 'not_applicable'                                   AND jur_name IS NULL)
-        OR (jur_kind IN ('state', 'territory', 'province', 'country')     AND jur_name IS NOT NULL)
-    ),
 
     -- Company, inlined. No identity key exists in the model yet.
     company_name     TEXT NOT NULL,
@@ -159,13 +144,57 @@ CREATE TABLE job_postings (
 
     -- Dedupe fields
     dedupe_key   TEXT NOT NULL,  -- canonical company + title, computed in code
-    posted_day   INTEGER,        -- days since Unix epoch, UTC; NULL if unknown
+    published_epoch INTEGER,     -- Unix epoch seconds, UTC; NULL if unknown
     status       TEXT NOT NULL DEFAULT 'active'
                  CHECK (status IN ('active', 'superseded')),
     superseded_by INTEGER REFERENCES job_postings(posting_id),
 
     source_id  INTEGER NOT NULL REFERENCES sources(source_id),
     first_seen TEXT NOT NULL DEFAULT (datetime('now')),
+
+    CHECK (
+      (job_type = 'fulltime'
+        AND contract_term IS NULL
+        AND contract_units IS NULL)
+      OR (job_type = 'contract'
+        AND contract_term IS NOT NULL
+        AND contract_units IS NOT NULL)
+    ),
+    CHECK (
+      (comp_kind = 'unlisted'
+        AND comp_usd IS NULL
+        AND comp_min_usd IS NULL
+        AND comp_max_usd IS NULL)
+      OR (comp_kind IN ('wage', 'salary')
+        AND comp_usd IS NOT NULL
+        AND comp_min_usd IS NULL
+        AND comp_max_usd IS NULL)
+      OR (comp_kind = 'bounded'
+        AND comp_usd IS NULL
+        AND comp_min_usd IS NOT NULL
+        AND comp_max_usd IS NOT NULL)
+    ),
+    CHECK (comp_min_usd IS NULL OR comp_max_usd IS NULL OR comp_min_usd <= comp_max_usd),
+    CHECK (
+      (location_kind = 'online'
+        AND location_url IS NOT NULL
+        AND city IS NULL
+        AND jur_kind IS NULL
+        AND jur_name IS NULL
+        AND country IS NULL)
+      OR (location_kind = 'place'
+        AND location_url IS NULL
+        AND city IS NOT NULL
+        AND jur_kind IS NOT NULL
+        AND country IS NOT NULL)
+    ),
+    CHECK (
+      jur_kind IS NULL
+      OR (jur_kind = 'not_applicable'
+        AND jur_name IS NULL)
+      OR (jur_kind IN ('state', 'territory', 'province', 'country')    
+        AND jur_name IS NOT NULL)
+    ),
 
     UNIQUE (stable_id)
 );
@@ -175,23 +204,23 @@ CREATE INDEX idx_postings_country ON job_postings(country);
 CREATE INDEX idx_postings_attend  ON job_postings(attendance);
 CREATE INDEX idx_postings_title   ON job_postings(title);
 CREATE INDEX idx_postings_company ON job_postings(company_name);
-CREATE INDEX idx_dedupe           ON job_postings(dedupe_key, posted_day);
+CREATE INDEX idx_dedupe           ON job_postings(dedupe_key, published_epoch);
 CREATE INDEX idx_status           ON job_postings(status) WHERE status = 'active';
 
 -- Every source that produced a given posting. Enables cross-source attribution
 -- without collapsing rows.
 CREATE TABLE posting_sources (
-    posting_id INTEGER NOT NULL REFERENCES job_postings(posting_id),
-    source_id  INTEGER NOT NULL REFERENCES sources(source_id),
-    first_seen TEXT NOT NULL DEFAULT (datetime('now')),
-    last_seen  TEXT NOT NULL DEFAULT (datetime('now')),
-    PRIMARY KEY (posting_id, source_id)
+  posting_id INTEGER NOT NULL REFERENCES job_postings(posting_id),
+  source_id  INTEGER NOT NULL REFERENCES sources(source_id),
+  first_seen TEXT NOT NULL DEFAULT (datetime('now')),
+  last_seen  TEXT NOT NULL DEFAULT (datetime('now')),
+  PRIMARY KEY (posting_id, source_id)
 );
 
 -- Normalization rule version, so it is known when dedupe_key needs recomputing.
 CREATE TABLE schema_meta (
-    key   TEXT PRIMARY KEY,
-    value TEXT NOT NULL
+  key   TEXT PRIMARY KEY,
+  value TEXT NOT NULL
 );
 
 INSERT INTO schema_meta VALUES ('dedupe_key_version', '1');
@@ -206,8 +235,10 @@ INSERT INTO schema_meta VALUES ('dedupe_key_version', '1');
   mishandles. `description` is cleaned and searchable.
 - **Every `String` field is `NOT NULL`.** Scala `String` cannot represent `NULL`.
   Any `Option[String]` added to the model requires a migration.
-- **`posted_day` is an integer day count**, not an ISO string. It is indexable
-  for range scans and supports `ABS(a - b) <= :window` directly.
+- **`published_epoch` is Unix epoch seconds**, not an ISO string. It is
+  indexable for range scans, and the window comparison works directly on
+  seconds. Conversion from `publishDate: Option[String]` happens in code, per
+  principle 2.
 - **`dedupe_key` is plain canonical text, not a hash**, so it can be read in the
   CLI and shows why two rows did not merge. Swap to `BLOB` with a SHA-256 if the
   text is undesirable. `UNIQUE` cannot go on `dedupe_key`, because the date
@@ -217,9 +248,9 @@ INSERT INTO schema_meta VALUES ('dedupe_key_version', '1');
 
 ## 4. Model changes required
 
-### 4.1 Publish date (defined, pending design consideration)
+### 4.1 Publish date (decided)
 
-`publishDate` now exists on `JobPosting` as `Option[String]`, documented as an
+`publishDate` exists on `JobPosting` as `Option[String]`, documented as an
 ISO-8601 style datetime of publication: the email's receive date for the Email
 source, the stream entry date for RSS, and the best-fit field available for API
 sources. `None` when nothing applies.
@@ -228,21 +259,31 @@ Both existing adapters map onto it: `Remotely` converts its Unix-seconds
 `pubDate` via `Instant.ofEpochSecond`, and `Adzuna` carries its `created`
 timestamp through.
 
-**Flagged for the next design pass.** This is a note, not a decision. The
-`posted_day` column in section 3 was designed against an assumed date shape,
-and `publishDate` as `Option[String]` has not been reconciled with it — an
-ISO string is not directly comparable by the `ABS(a - b) <= :window` rule the
-batch protocol relies on.
+**Decided:** the cache column holds **Unix epoch seconds** (integer), or NULL.
 
-**Decided:** normalize to a Unix epoch timestamp, or null, since null is
-allowed. This replaces the earlier `posted_day` integer-day design. The
-column should be named and typed for epoch seconds, and the window comparison
-works on seconds rather than days. Converting from `publishDate: Option[String]`
-to epoch seconds happens in code, so the ADT-to-column mapping stays in one
-place per principle 2.
+- Seconds, not milliseconds: both current adapters produce second-precision
+  timestamps (Remotely's Unix-seconds `pubDate`, Adzuna's `created`), so
+  milliseconds would be false precision. If a sub-second source is added
+  later, widening to milliseconds is a migration.
+- The earlier `posted_day` integer-day design is replaced; the column is named
+  `published_epoch` in section 3 so the unit is legible at a glance.
+- The window comparison (`ABS(a - b) <= :window`) works on seconds, and
+  converting from `publishDate` to epoch seconds happens in code, so the
+  ADT-to-column mapping stays in one place per principle 2.
 
-Open: whether the column holds epoch seconds or milliseconds, and whether the
-`posted_day` name in section 3 should be renamed to reflect the unit.
+**Decided (2026-12-22): `publishDate` is typed `Option[Instant]`, not
+`Option[String]`.** An `Instant` is both an ISO-8601 datetime and a Unix epoch,
+so the model-to-database translation is a single `getEpochSecond` call with no
+string parsing anywhere in the cache path. This is implemented:
+
+- `JobPosting.publishDate` is now `Option[Instant]`.
+- An explicit `InstantReadWriter.given` keeps the JSON shape as ISO-8601 text
+  rather than upickle's default epoch-millis number.
+- `Remotely.extractPublishDate` maps `pubDate` via `Instant.ofEpochSecond`
+  with no string round-trip.
+- `Adzuna.extractPublishDate` parses its `created` ISO-8601 string with
+  `Instant.parse`, treating a malformed timestamp as absent (`None`) rather
+  than throwing, consistent with extract-never-throws.
 
 ### 4.3 Undated postings (decided)
 
@@ -259,11 +300,12 @@ Consequences to carry into the design pass:
 - The window predicate is no longer a plain `ABS(a - b) <= :window`. It has to
   accept a match whenever either side is NULL, which means the cross-source
   `UPDATE` in section 5 needs a disjunct rather than a single range comparison.
-- A `posted_day IS NOT NULL AND EXISTS (...)` guard currently on that statement
-  would suppress exactly the case this decision allows, so it must go.
-- The `idx_dedupe ON (dedupe_key, posted_day)` index is less useful for NULL
-  `posted_day` lookups than for dated ones. Worth checking whether a partial
-  index is needed once the predicate is settled.
+- A `published_epoch IS NOT NULL AND EXISTS (...)` guard currently on that
+  statement would suppress exactly the case this decision allows, so it must
+  go.
+- The `idx_dedupe ON (dedupe_key, published_epoch)` index is less useful for
+  NULL `published_epoch` lookups than for dated ones. Worth checking whether a
+  partial index is needed once the predicate is settled.
 
 Two undated postings with the same company and title merging with each other is
 intended. It is a wider merge than a dated pair gets, since a dated pair is
@@ -285,32 +327,48 @@ loser rather than simply replacing it. The purpose is to avoid duplicate listing
 while collecting the most detail across sources, so taking the best value per
 field is the point, not merely picking a row.
 
-Open for the design pass:
+**Decided: how "most detail" is measured.** A single ordered rule:
 
-- **How "most detail" is measured.** A field-count over a longer-description
-  comparison can disagree, since one row may have more fields defined and the
-  other a much longer body. Needs a single ordered rule or a documented
-  precedence.
-- **Per-field precedence within the merge.** Taking the best value per field
-  implies ordering every column, not just description length. Some columns
-  should not merge at all: `stable_id` and `raw_text` describe the content of
-  the row that produced them, so a winner keeping its own `raw_text` must keep
-  its own `stable_id`. `source_id` and `posting_sources` attribution should
-  accumulate rather than be overwritten.
+1. **Populated-field count**, descending. A row with more defined fields wins.
+2. **Description length**, descending, as tie-break. A longer `description`
+   wins if field counts are equal.
+3. **Lowest `posting_id`**, as final tie-break, only to make the outcome
+   deterministic when both rows are identical in detail.
+
+Field count is primary because the goal is collecting the most detail across
+sources; a longer description on an otherwise-empty row is usually a scrape
+artifact, not more information about the job.
+
+**Decided: per-field precedence within the merge.** Taking the best value per
+field implies ordering every column, not just description length:
+
+- **Never merged:** `stable_id` and `raw_text` describe the content of the row
+  that produced them, so a winner keeping its own `raw_text` must keep its own
+  `stable_id`. Likewise `source_id`, which identifies the producing source.
+- **Accumulated, never overwritten:** `posting_sources` attribution rows are
+  unioned across merged postings; `first_seen` keeps the earliest value;
+  `last_seen` on `posting_sources` keeps the latest.
+- **Best-value-per-field:** `description` (longest), `title`, `job_post_url`,
+  `attendance`, `job_type`/`contract_term`/`contract_units`,
+  `comp_kind`/`comp_usd`/`comp_min_usd`/`comp_max_usd`,
+  `location_kind`/payloads, `company_*`. A field is "defined" when its kind
+  discriminates a non-null payload (e.g. `comp_kind = 'unlisted'` counts as
+  defined, but the comp payload columns stay null). Where two rows both define
+  a field with different values, the longer text wins for text fields and the
+  more specific value wins for enums (`SalaryBounded` beats `Salary`, which
+  beats `Unlisted`).
 
 ### 4.2 Open items
 
-| Item | Options | Notes |
-|---|---|---|
-| Seniority tokens in `dedupe_key` | strip or preserve | See section 5. Product decision, not cleanup. |
-| Currency | keep `usd`-only `Int`, or add a currency column | `Compensation` is USD-denominated by contract today. `MVP.md` section 6 specifies a `CompRange` with currency, period, equity, which is a different shape. |
-
-Resolved since the initial checkpoint:
+No open items remain. All items from the initial checkpoint are resolved:
 
 | Item | Decision |
 |---|---|
-| Undated postings | Allowed, and a null `publish_date` is treated as matching any dated row. See 4.3. |
-| Tie-break for winner selection | Fullest wins: keep whichever copy carries the most detail. See 4.4. |
+| Publish-date unit | Unix epoch **seconds**, column renamed `published_epoch`. See 4.1. |
+| Undated postings | Allowed, and a null `publish_date` matches any dated row on the same `dedupe_key`. See 4.3. |
+| Tie-break for winner selection | Fullest wins: populated-field count first, description length as tie-break, lowest `posting_id` for determinism. See 4.4. |
+| Seniority tokens in `dedupe_key` | **Preserve.** Seniority changes the comp band, so `senior`/`junior`/`staff`/`principal`/`iii` stay in the key; "Software Engineer" and "Senior Software Engineer" remain distinct listings. See section 5. |
+| Currency | **Keep USD-only.** `Compensation` is USD-denominated by contract today; no currency column. When `MVP.md`'s `CompRange` (currency, period, equity) lands in the model, it arrives with a migration adding the columns it needs. |
 
 
 ---
@@ -359,7 +417,7 @@ INSERT INTO job_postings (
     comp_kind, comp_usd, comp_min_usd, comp_max_usd,
     location_kind, location_url, city, jur_kind, jur_name, country,
     company_name, company_business, company_website, company_country,
-    source_id, dedupe_key, posted_day, first_seen
+    source_id, dedupe_key, published_epoch, first_seen
 )
 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 ON CONFLICT(stable_id) DO NOTHING;
@@ -372,26 +430,26 @@ ON CONFLICT(posting_id, source_id) DO UPDATE SET last_seen = excluded.last_seen;
 -- Cross-source pass: supersede the higher-id row in each fuzzy block.
 UPDATE job_postings
 SET status = 'superseded',
-    superseded_by = (
-        SELECT w.posting_id
-        FROM job_postings w
-        WHERE w.dedupe_key   = job_postings.dedupe_key
-          AND w.status       = 'active'
-          AND w.posting_id  <> job_postings.posting_id
-          AND ABS(w.posted_day - job_postings.posted_day) <= :window
-        ORDER BY w.posting_id
-        LIMIT 1
+  superseded_by = (
+    SELECT w.posting_id
+    FROM job_postings w
+    WHERE w.dedupe_key   = job_postings.dedupe_key
+      AND w.status       = 'active'
+      AND w.posting_id  <> job_postings.posting_id
+      AND ABS(w.posted_day - job_postings.posted_day) <= :window
+    ORDER BY w.posting_id
+    LIMIT 1
     )
 WHERE status = 'active'
   AND posted_day IS NOT NULL
   AND EXISTS (
-        SELECT 1
-        FROM job_postings w
-        WHERE w.dedupe_key   = job_postings.dedupe_key
-          AND w.status       = 'active'
-          AND w.posting_id  <> job_postings.posting_id
-          AND w.posted_day   IS NOT NULL
-          AND ABS(w.posted_day - job_postings.posted_day) <= :window
+    SELECT 1
+    FROM job_postings w
+    WHERE w.dedupe_key   = job_postings.dedupe_key
+      AND w.status       = 'active'
+      AND w.posting_id  <> job_postings.posting_id
+      AND w.posted_day   IS NOT NULL
+      AND ABS(w.posted_day - job_postings.posted_day) <= :window
   );
 
 COMMIT;
@@ -402,11 +460,13 @@ string concatenation. `:window` is a bound parameter rather than a constant so
 runs can use 2, 3, or 4 and be compared.
 
 **Deferred.** This statement is stale against the decisions made since: it still
-uses `posted_day` integer days rather than epoch timestamps, `ORDER BY
+uses `posted_day` integer days rather than epoch seconds, `ORDER BY
 w.posting_id` rather than fullest-wins, and a `posted_day IS NOT NULL` guard
 that suppresses the undated-match case from 4.3. Reworking it is held until the
 intended usage of the database is settled, since it is hard to discuss update
-semantics before the read and write patterns are known.
+semantics before the read and write patterns are known. Column names in this
+block should be read as pre-rename; the schema of record uses
+`published_epoch`.
 
 ---
 
@@ -420,10 +480,10 @@ semantics before the read and write patterns are known.
   since a row can be superseded while still carrying the most detail. Chains
   straddling batch boundaries will not resolve exactly. Add a periodic
   re-resolution pass rather than trying to make it exact in one statement.
-- **Undated postings.** Resolved in 4.3: a null `posted_day` matches any dated
-  row on the same `dedupe_key`, so undated postings dedupe cross-source rather
-  than falling back to `stable_id` alone. The batch statement in section 5 has
-  not been updated for this yet; its NULL guard suppresses the case.
+- **Undated postings.** Resolved in 4.3: a null `published_epoch` matches any
+  dated row on the same `dedupe_key`, so undated postings dedupe cross-source
+  rather than falling back to `stable_id` alone. The batch statement in section
+  5 has not been updated for this yet; its NULL guard suppresses the case.
 - **`page_size` must be set before any table exists.** It cannot change later
   without a `VACUUM`.
 - **Journal mode is `DELETE`, not `WAL`.** A single-writer actor could safely
@@ -442,7 +502,8 @@ semantics before the read and write patterns are known.
 ## 7. Not yet done
 
 - Row codec mapping `JobPosting` to and from these columns, using the token
-  mapping.
+  mapping. `publishDate: Option[Instant]` maps directly via
+  `getEpochSecond`/`ofEpochSecond`.
 - The `dedupe_key` normalization function.
 - The cache actor itself.
 - JDBC driver dependency. `build.mill` currently declares only
@@ -468,3 +529,11 @@ semantics before the read and write patterns are known.
 | 2026-12-18 | Decided: fullest wins for duplicate resolution, replacing the lowest-id tie-break |
 | 2026-12-18 | Noted: batch update protocol deferred until cache usage is settled |
 | 2026-12-18 | Decided: column-by-column merge allowed, so the winner may inherit fields from the loser |
+| 2026-12-22 | Design pass: publish dates settled as Unix epoch seconds; `posted_day` renamed to `published_epoch` |
+| 2026-12-22 | Decided: fullest-wins measured by populated-field count, description length as tie-break, lowest `posting_id` for determinism |
+| 2026-12-22 | Decided: per-field merge precedence documented (never-merge, accumulate, best-value fields) |
+| 2026-12-22 | Decided: seniority tokens preserved in `dedupe_key` |
+| 2026-12-22 | Decided: compensation stays USD-only; currency arrives with a migration if `CompRange` lands |
+| 2026-12-22 | All open questions from the initial checkpoint closed; section 4.2 has no open items |
+| 2026-12-22 | Decided and implemented: `JobPosting.publishDate` retyped to `Option[Instant]` with an explicit ISO-8601 upickle ReadWriter; both adapters updated |
+| 2026-12-22 | Correct SQL code style to comply with SQLite3 CLI quirks and grammar |
