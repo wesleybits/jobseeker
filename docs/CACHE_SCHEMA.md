@@ -1,13 +1,14 @@
 # Cache Schema Design — scala-jobseeker
 
-Status: **Design / Complete — no open questions**
+Status: **Design / In progress — open items in sections 4.5, 5, and 7**
 Last updated: **2026-12-22**
 Owner: wesle
 
 Design notes for the durable cache: a SQLite database that stores `JobPosting`
 values losslessly, deduplicates across sources, and stays portable as a single
 file. This document is a checkpoint for the design work, not an implemented
-schema. Nothing here is wired into `build.mill` yet.
+schema. `build.mill` declares `org.xerial:sqlite-jdbc:3.55.0` and
+`org.playframework.anorm::anorm:3.1.0`; the cache code itself is unstubbed.
 
 ---
 
@@ -20,6 +21,12 @@ schema. Nothing here is wired into `build.mill` yet.
 - `jobseeker.core.CacheConfig` already exists:
   `case class CacheConfig(databaseFile: String)`, exposing
   `jdbcPath = s"jdbc:sqlite:${databaseFile}"`.
+- `jobseeker.caching.JobPostingCache` exists as a stubbed class in
+  `jobseeker/src/caching/PostCache.scala`. All four methods return `Try`, and
+  `CacheError(path, reason)` is its error type.
+- `JobPostingCache.load` takes `Vector[Vector[Byte]]`, matching
+  `JobPosting.stableId` and the `BLOB` column. This was retyped from
+  `Vector[String]` so the signature agrees with the model.
 - All database access goes through a single actor. There are no concurrent
   readers or writers. Some operations are inherently batched for throughput.
 - Motivation for SQLite over a file tree: one portable file instead of a large
@@ -68,6 +75,36 @@ From `jobseeker/src/core`:
 5. **Nothing is deleted on dedupe.** Superseded rows are retained, because
    `rawText` exists to debug extraction and losing it means refetching when
    normalization rules are tuned.
+
+---
+
+## 2b. Persistence layer selection
+
+**Decided: `org.playframework.anorm::anorm:3.1.0`**, over `org.xerial:sqlite-jdbc:3.55.0`
+for the JDBC driver. Both are already declared in `build.mill`.
+
+The scope of what the cache needs from a persistence library is narrow: SQL
+interpolation with bind parameters, and result-row conversion. Anorm supplies
+either and nothing else of consequence. Alternatives were rejected as follows:
+
+| Option | Rejected because |
+|---|---|
+| Doobie | Pulls in Cats Effect or an `IO`-based runtime. The project's async story is `scala.concurrent.Future` throughout `SourceAdapter`; adopting a second effect system for four cache methods is a bad trade. |
+| Slick | Heavy, and its compile-time query checking wants macros. Overkill for the surface area here. |
+| Skunk | Operates below the SQL layer. Would mean writing the SQL layer *and* the protocol layer. |
+| Hand-rolled | Viable, but the interesting parts — `SqlStr` interpolation, transaction scope — are the parts with no design decisions in them. Not worth a dependency saved. |
+
+**Anorm's row codec machinery is not used.** Principle 1 means every row read is
+a `match` on a `kind`-style discriminator column with payload nullability
+ guards, and principle 2 means tokens are decoupled from case names. That mapping
+is hand-written under any library choice, so Anorm contributes only the
+interpolation and the column map. `Query`, `Pagination`, `Id`, and
+`GeneratedMapping` are deliberately not adopted.
+
+Anorm's `SqlState`/`Executor` transaction plumbing is also held in reserve rather
+than wired up now. The batch protocol in section 5 is stale against decisions
+4.1, 4.3, and 4.4, so the transaction scope cannot be written to match a final
+statement shape yet. See the deferred note in section 5.
 
 ---
 
@@ -218,12 +255,14 @@ CREATE TABLE posting_sources (
 );
 
 -- Normalization rule version, so it is known when dedupe_key needs recomputing.
+-- schema_version tracks the section 3 DDL and is bumped on every schema edit.
 CREATE TABLE schema_meta (
   key   TEXT PRIMARY KEY,
   value TEXT NOT NULL
 );
 
 INSERT INTO schema_meta VALUES ('dedupe_key_version', '1');
+INSERT INTO schema_meta VALUES ('schema_version', '1');
 ```
 
 ### Column choices
@@ -468,6 +507,11 @@ semantics before the read and write patterns are known. Column names in this
 block should be read as pre-rename; the schema of record uses
 `published_epoch`.
 
+It carries a fourth staleness as of the Anorm selection: the transaction scope
+has not been written, so there is no decided shape for how `BEGIN IMMEDIATE` /
+`COMMIT` map onto Anorm's `SqlState`. Anorm's `withTransaction` is the natural
+fit, but it should not be wired to a statement that is still being reworked.
+
 ---
 
 ## 6. Caveats
@@ -503,17 +547,48 @@ block should be read as pre-rename; the schema of record uses
 
 - Row codec mapping `JobPosting` to and from these columns, using the token
   mapping. `publishDate: Option[Instant]` maps directly via
-  `getEpochSecond`/`ofEpochSecond`.
+  `getEpochSecond`/`ofEpochSecond`. Hand-written regardless of library choice;
+  see section 2b.
 - The `dedupe_key` normalization function.
 - The cache actor itself.
-- JDBC driver dependency. `build.mill` currently declares only
-  `com.lihaoyi::requests:0.9.2` and `com.lihaoyi::upickle:4.4.3`; no SQLite
-  driver is present. The build spec is user-managed, so this needs the owner to
-  add it.
-- Migration strategy for the `dedupe_key_version` recomputation path.
+- `JobPostingCache.init()` against the section 4.5 verification strategy.
+- Migration strategy for the `dedupe_key_version` recomputation path, and for
+  `schema_version` bumps.
 - Fixture and test plan. The cache actor is I/O, so tests need an in-memory or
   temp-file SQLite database to stay isolated; that is achievable without
   external fixtures.
+
+### Resolved since the initial checkpoint
+
+- JDBC driver dependency. `build.mill` now declares `org.xerial:sqlite-jdbc:3.55.0`
+  and `org.playframework.anorm::anorm:3.1.0`. This item is closed.
+
+---
+
+## 4.5 Schema verification (`init()`)
+
+**Decided: `schema_meta` version check plus create-if-absent.**
+
+`init()` creates the schema when the database file is absent, and otherwise
+reads `schema_meta` for the `schema_version` key and compares it against the
+version the current DDL declares. A mismatch returns
+`Failure(CacheError(path, <description>))`. A version bump accompanies every
+edit to the section 3 DDL.
+
+Rejected alternatives:
+
+| Option | Rejected because |
+|---|---|
+| DDL text comparison | SQLite normalizes stored DDL in `sqlite_master`, so a string diff against section 3 will not match without re-parsing what was stored. |
+| Create-if-absent only | Leaves `init()`'s `Failure(CacheError(...))` branch unreachable. A schema drift would surface later as a CHECK or column error rather than at `init()`. |
+| Constraint probing | Attempt rows violating each `CHECK` and confirm rejection. Checks behavior rather than text, which is attractive, but it writes to the database as a side effect of `init()`. Worth revisiting if the version check proves insufficient. |
+
+The version is bumped by hand. That is a known weakness: it can drift from
+reality if a DDL edit forgets the bump. The mitigation is procedural rather
+than mechanical — the bump is part of any schema edit, recorded in section 8.
+
+`dedupe_key_version` stays separate from `schema_version`. The former tracks the
+section 5 normalization rules, which change independently of the DDL.
 
 ---
 
@@ -537,3 +612,10 @@ block should be read as pre-rename; the schema of record uses
 | 2026-12-22 | All open questions from the initial checkpoint closed; section 4.2 has no open items |
 | 2026-12-22 | Decided and implemented: `JobPosting.publishDate` retyped to `Option[Instant]` with an explicit ISO-8601 upickle ReadWriter; both adapters updated |
 | 2026-12-22 | Correct SQL code style to comply with SQLite3 CLI quirks and grammar |
+| 2026-12-22 | Decided: Anorm 3.1.0 selected as the persistence layer over Doobie, Slick, Skunk, and hand-rolling; recorded as section 2b |
+| 2026-12-22 | Noted: Anorm's row codec and `SqlState` machinery deliberately unused; token mapping hand-written under any choice |
+| 2026-12-22 | Noted: batch protocol carries a fourth staleness — transaction scope unwritten against Anorm |
+| 2026-12-22 | Decided: `init()` verifies via `schema_meta` `schema_version` plus create-if-absent; recorded as section 4.5 |
+| 2026-12-22 | Added `schema_version` seed row to `schema_meta`; bumped by hand on every DDL edit |
+| 2026-12-22 | Corrected stale claim in section 7: `sqlite-jdbc` and `anorm` are already declared in `build.mill` |
+| 2026-12-22 | Reopened section 4.2: `init()` verification was undocumented despite "no open items" |
