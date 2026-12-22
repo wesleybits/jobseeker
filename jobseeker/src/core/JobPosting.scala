@@ -1,7 +1,16 @@
 package jobseeker.core
 
 import upickle.default.*
+import java.time.Instant
 import scala.caps.Read
+
+/** Explicit ReadWriter for Instant, so the JSON shape stays ISO-8601 text
+  * rather than upickle's default epoch-millis number.
+  */
+given ReadWriter[Instant] = readwriter[String].bimap(
+  instant => instant.toString,
+  string => Instant.parse(string))
+// ^^ in Scala 3, it's perfectly fine to have `given`s defined outside an object
 
 /** A general job post data structure. This will have everything needed to
   * consider a job post for an open position, track specific posts to a source,
@@ -34,10 +43,12 @@ import scala.caps.Read
   * @param jobPostUrl
   *   URL of the job description itself
   * @param publishDate
-  *   An ISO-8086 style datetime of when the post was published. For emails,
-  *   This would be the date the email was received. For RSS, this would be the
-  *   date this appeared in the stream. For APIs, this should be the best-fit
-  *   field available in it's return structures. Use `None` of nothing applies.
+  *   When the post was published, as an instant. For emails, this would be the
+  *   date the email was received. For RSS, this would be the date this appeared
+  *   in the stream. For APIs, this should be the best-fit field available in
+  *   it's return structures. Use `None` if nothing applies. The cache stores
+  *   this as Unix epoch seconds, so `getEpochSecond` is the only translation
+  *   needed between database and model.
   */
 case class JobPosting(
     attendance: Attendance,
@@ -51,7 +62,7 @@ case class JobPosting(
     stableId: Vector[Byte],
     title: String,
     jobPostUrl: String,
-    publishDate: Option[String]
+    publishDate: Option[Instant]
 ) derives ReadWriter
 
 /** Company info

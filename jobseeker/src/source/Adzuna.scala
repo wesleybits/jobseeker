@@ -10,6 +10,7 @@ import upickle.default.{write}
 import jobseeker.core.adzuna.schemas, schemas.given, schemas.{JobSearchResults}
 import jobseeker.core.adzuna.{Client, Config}
 import jobseeker.core.*
+  import java.time.Instant
 
 class Adzuna(config: Config) extends SourceAdapter[schemas.JobSearchResults, schemas.Job]:
   private val client = Client(config)
@@ -92,10 +93,13 @@ class Adzuna(config: Config) extends SourceAdapter[schemas.JobSearchResults, sch
 
   /** Map Adzuna's created timestamp onto the core publishDate. Adzuna
     * documents created as a required ISO 8601 date-time string, so it is
-    * passed through verbatim; a blank value is treated as absent.
+    * parsed into an Instant; a blank value is treated as absent.
     */
-  private def extractPublishDate(post: schemas.Job): Option[String] =
-    Option(post.created.trim).filter(_.nonEmpty)
+  private def extractPublishDate(post: schemas.Job): Option[Instant] =
+    Option(post.created.trim)
+      .filter(_.nonEmpty)
+      .flatMap(s => Try(Instant.parse(s)).toOption)
+
 
   /** Map the Adzuna contract fields onto the core Attendance model. Adzuna
     * doesn't expose remote/hybrid status, so OnSite is the default.

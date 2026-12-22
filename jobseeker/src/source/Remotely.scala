@@ -162,9 +162,8 @@ class Remotely(config: Config) extends SourceAdapter[schemas.JobListingsResponse
     * without one carry None, since the cache's fuzzy dedupe window has no
     * date to compare in that case.
     */
-  private def extractPublishDate(listing: schemas.JobListing): Option[String] =
-    listing.pubDate.map(epoch =>
-      Instant.ofEpochSecond(epoch).toString)
+  private def extractPublishDate(listing: schemas.JobListing): Option[Instant] =
+    listing.pubDate.map(Instant.ofEpochSecond)
 
   /** Build a JobPosting from a schemas.JobListing and its (detail-fetched)
     * HTML description. Called only from within a Try so extract can never
