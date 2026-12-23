@@ -315,3 +315,35 @@ state of the project.
 There's no lesson here. I just was sucked into an unplanned meeting answering
 for unrecorded architectural changes. It lasted two hours. If I kept the document
 up-to-date, then it wouldn't have happened at all.
+
+## Finishing Initial Database Code
+
+Alright, so this was mostly some docs wrangling. Put together some things, new stubs,
+and a rather unsuccessful trial-run with Inkling to get the documentation updated;
+the first agent I had an actual argument with. Switched back after Inkling did
+NOTHING but complain and think itself into a cognition death-spiral. I had high-hopes
+for this one: a bigger model that was a combo of mixture-of-experts and
+transformer-looping architectures. This let more, much smaller, experts occupy a
+smaller footprint on my GPU. I'll need to add some tuning to it later to make sure
+that it doesn't spin uselessly in doubt on my next try.
+
+Fired up Qwen again, and got the DB design hashed out enough to spec, test, and
+implement `DB.init()`. This tries to determine if the database we're connecting
+to is something we recognize (not putting it past users to try to double-stuff their
+SQLite databases), or if it's empty. If we recognize it, we don't do anything to
+it: no action needed. If we don't recognize it, we refuse to touch it further,
+though I'm pretty sure this will frustrate users, I'm sure that it'll frustrate
+them more if we let Jobseeker stomp all over their database.
+
+For Scala SQL, I picked ANORM, since it's pretty simple and fairly close to the
+JDBC. What I wasn't anticipating was Qwen was perfectly capable of jacking open
+the source jar and writing itself an ANORM usage guide. Neat. I should keep this
+stuck in the back of my mind the next time I ask an agent to use an obscure or
+poorly-documented library. If in want of some documentation, ask the agent
+to write it!
+
+I did have to step in a couple times. Qwen didn't know where Coursier keeps
+its cache and didn't know where to look. I had to find it.
+
+Qwen also got stuck on some test failures that I had to finish up. But overall,
+about 3 hours of work was saved.
