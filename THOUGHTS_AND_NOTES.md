@@ -264,7 +264,7 @@ Qwen was good about thinking ahead about what the schema should be used for.
 While I would implement data rules as Scala types and just have the client
 program handle them while not imposing anything specific on the table itself,
 Qwen was good about translating the type-imposed rules as SQL constraints and
-keys. We even went further and including batching protocols to use when handling
+keys. We even went further and included batching protocols to use when handling
 operations over collections. Everything got documented in `CACHE_SCHEMA.md`.
 
 Today (Dec. 22), we finalized the schema discussion and made a small model
@@ -276,28 +276,31 @@ locally-installed copy of SQLite.
 
 THAT was a mistake. It caused Qwen to dive deep into the rabbithole of SQL
 interpreter quirks. Turns out SQLite doesn't like mixing column definitions with
-`CHECK` constraints, so you got to defined your tables columns first, then
-`CHECK`s, then last `UNIQUE`s. Qwen, however, convinced itself that SQLite
-didn't like mid-statement line comments, since it found that SQLite will still
-terminate a statement with a `;` in a comment. As a kindness, I helped Qwen
-solve this mystery, then cleared its context because it was getting really full.
+`CHECK` constraints, so you got to define your tables columns first, then
+`CHECK`s, then `UNIQUE`s last. Qwen, however, convinced itself that SQLite
+didn't like mid-statement line comments, since it found that SQLite will
+terminate a statement with a `;` in a comment (which it actually does; I
+checked). As a kindness, I helped Qwen solve this mystery, then cleared its
+context because it was getting really full.
 
 As a lesson, it's often useful to pay attention to your agent, and when they
 start grinding, stop them and ask for an immediate update. That'll give you a
 chance to discover the one thing you didn't predict, and will allow you to finish
-on your own. Telling the agent this will trigger a hand-off of sorts, where they'll
-explain what was done, and what needs to happen next to finish up.
+on your own. Telling the agent that you're gonna take over will trigger a
+hand-off of sorts, where they'll explain what was done, and what needs to happen
+next to finish up.
 
 ## Specific Notes: The MVP Catches Up
 
 OK. So. I have a problem following my own advice.
 
-What I should have done: Every time I decided to deviate from the goals listed
-in `docs/MVP.md`, I should have Qwen change that document to reflect my change-of-
-mind in the moment.
+What I should have done: Every time I decided to deviate from the design goals
+listed in `docs/MVP.md`, I should have Qwen change that document to reflect my
+change-of-mind in the moment.
 
-What I did: Just kept working. Never did I actually tell Qwen about the design
-change. I just did it.
+What I did: Just kept working, largely ignoring the contents of `MVP.md`. Never
+did I actually tell Qwen about the design changes. I just made them, and never
+mentioned `MVP.md`. It was only a matter of time before Qwen took a look.
 
 What happened: Qwen ended up poking around in that file in service of updating
 `CACHE_SCHEMA.md` to reflect our decision to use ANORM over raw JDBC. As a
@@ -305,8 +308,8 @@ consequence, this confused the poor machine so badly that I feared it started
 having an existential crisis on the document's behalf.
 
 I explained to Qwen how I prefer to approach MVP roadmaps, and after finishing
-our changes to `CACHE_SCHEMA.md`, I asked that we bring `MVP.md` to align to how
-I think high-level design documents aught to be written, and to reflect the
+our changes to `CACHE_SCHEMA.md`, I asked that we bring `MVP.md` to align with
+how I think high-level design documents aught to be written, and to reflect the
 state of the project.
 
 There's no lesson here. I just was sucked into an unplanned meeting answering
