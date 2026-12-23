@@ -30,48 +30,52 @@ class Adzuna(config: Config) extends SourceAdapter[schemas.JobSearchResults, sch
   /**
     * Given a Config, fetch job posts. Implementation must never throw.
     *
+    * The fetched results are wrapped in a `Raws` carrying the config's tag,
+    * so the batch is traceable to the configuration that produced it.
+    *
     * @param config
     *   A config object that determines what we're searching for, and how to get it.
     * @return
-    *   An async fetching of the requested job posts.
+    *   An async fetching of the requested job posts, wrapped in a Raws.
     */
-  def fetch()(using ExecutionContext): Future[JobSearchResults] =
+  def fetch()(using ExecutionContext): Future[Raws[schemas.JobSearchResults]] =
     val empty = JobSearchResults(Some(0), Some(0.0), Vector.empty)
     client.search(1).map:
       case Left(apiErr) =>
         val error = write(apiErr, indent = 2)
         System.err.println(s"Adzuna error: ${error}")
-        empty
+        Raws(tag = config.tag, payload = empty)
       case Right(results) =>
-        results
+        Raws(tag = config.tag, payload = results)
 
   /**
-    * Extract data from `content` to fill a JobPosting, with what failed as a Vector[ExtractFailure]
+    * Extract data from `content` to fill a JobPosting, collecting any
+    * extraction problems as ExtractFailures in the returned Extracted.
     *
     * @param content
-    *   What to extract from
+    *   The Raws to extract from; its tag stamps source attribution on the
+    *   postings
     * @return
-    *   Both the successfully extracted JobPostings, with what failed extraction
+    *   The successfully extracted JobPostings, with what failed extraction
     */
-  def extract(content: schemas.JobSearchResults): Extraction =
-    // extract is called after fetch, so we can't read the config back from it;
-    // derive tag/country defaults from an empty config for source tagging.
+  def extract(content: Raws[schemas.JobSearchResults]): Extraction =
+    // extract is called after fetch, so country defaults still come from the
+    // config; source tagging rides on the Raws' tag instead.
     val results: Vector[Try[JobPosting | ExtractFailure]] =
-    content.results.map: post =>
+    content.payload.results.map: post =>
       val stableId = makeStableId(post)
       Try(buildPosting(post, stableId, config))
         .recover[JobPosting | ExtractFailure]:
           case exn: Throwable =>
             ExtractFailure(
               stableId = stableId,
-              raw = post,
               reason = Option(exn.getMessage)
                 .getOrElse(s"${exn.getClass.getSimpleName}"),
               stackTrace = exn.getStackTrace)
 
     val postings = results.collect { case Success(posting: JobPosting) => posting }
     val failures = results.collect { case Success(failure: ExtractFailure) => failure }
-    Future.successful((postings, failures))
+    Future.successful(Extracted(postings, failures))
 
   /** Build a JobPosting from a schemas.Job. Called only from within a Try so
     * extract can never throw.

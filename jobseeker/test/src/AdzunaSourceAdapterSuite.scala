@@ -50,10 +50,6 @@ object AdzunaSourceAdapterSuite extends TestSuite:
     country = "US",
     rootUrl = mockManager.url)
 
-  /** An adapter instance used to name ExtractFailure in signatures. */
-  private val adapter = Adzuna(baseConfig)
-  private type ExtractFailure = adapter.ExtractFailure
-
   /** Serve the given JSON body from the mock search endpoint. */
   def serveJson(body: String): Router =
     empty.route:
@@ -88,11 +84,13 @@ object AdzunaSourceAdapterSuite extends TestSuite:
   def searchResultsJson(results: JobSearchResults): String =
     write(results)
 
-  /** Extract through a fresh adapter for the given config. Returns postings
-    * and failures from whatever adapter instance performed the extraction.
+  /** Extract through a fresh adapter for the given config, wrapping the
+    * content in a Raws tagged like the config. Returns the Extracted from
+    * whatever adapter instance performed the extraction.
     */
   def extractFor(config: Config, content: JobSearchResults) =
-    Await.result(Adzuna(config).extract(content), Timeout)
+    val raws = Raws(tag = config.tag, payload = content)
+    Await.result(Adzuna(config).extract(raws), Timeout)
 
   val tests = Tests:
 
@@ -130,8 +128,9 @@ object AdzunaSourceAdapterSuite extends TestSuite:
 
     // ------------------------------------------------------------------
     // fetch: "Given a Config, fetch job posts. Implementation must never
-    // throw." API errors produce an empty JobSearchResults; successes pass
-    // through the parsed results.
+    // throw." The fetch result is wrapped in a Raws carrying the config
+    // tag; API errors produce an empty JobSearchResults, and successful
+    // fetches pass through the parsed results.
     // ------------------------------------------------------------------
     test("fetch returns parsed results on a successful search"):
       val adapter = Adzuna(baseConfig)
@@ -141,7 +140,8 @@ object AdzunaSourceAdapterSuite extends TestSuite:
 
       mockManager.withRoutes(serveJson(searchResultsJson(expected))):
         val fetched = Await.result(adapter.fetch(), Timeout)
-        assert(fetched == expected)
+        assert(fetched.tag == baseConfig.tag)
+        assert(fetched.payload == expected)
 
     test("fetch never throws: an API error becomes an empty JobSearchResults"):
       val adapter = Adzuna(baseConfig)
@@ -150,7 +150,7 @@ object AdzunaSourceAdapterSuite extends TestSuite:
         // a 200 body that can't be parsed is decoded as an ApiError by the
         // client, which fetch must swallow into an empty result
         val fetched = Await.result(adapter.fetch(), Timeout)
-        assert(fetched == JobSearchResults(Some(0), Some(0.0), Vector.empty))
+        assert(fetched.payload == JobSearchResults(Some(0), Some(0.0), Vector.empty))
 
     // ------------------------------------------------------------------
     // extract: "must never throw", returns postings alongside failures.
@@ -160,17 +160,17 @@ object AdzunaSourceAdapterSuite extends TestSuite:
       val jobs = Vector(makeJob(title = "Scala Developer"), makeJob(title = "Go Developer"))
       val content = results(jobs*)
 
-      val (postings, failures) = extractFor(baseConfig, content)
-      assert(failures.isEmpty)
-      assert(postings.length == 2)
-      assert(postings.map(_.title) == Vector("Scala Developer", "Go Developer"))
-      assert(postings.forall(_.source == SourceTag.Adzuna(baseConfig.tag)))
+      val extracted = extractFor(baseConfig, content)
+      assert(extracted.failures.isEmpty)
+      assert(extracted.postings.length == 2)
+      assert(extracted.postings.map(_.title) == Vector("Scala Developer", "Go Developer"))
+      assert(extracted.postings.forall(_.source == SourceTag.Adzuna(baseConfig.tag)))
 
     test("extract never throws on empty results"):
       val content = JobSearchResults(None, None, Vector.empty)
-      val (postings, failures) = extractFor(baseConfig, content)
-      assert(postings.isEmpty)
-      assert(failures.isEmpty)
+      val extracted = extractFor(baseConfig, content)
+      assert(extracted.postings.isEmpty)
+      assert(extracted.failures.isEmpty)
 
     // ------------------------------------------------------------------
     // JobPosting field mapping documented on buildPosting/extract helpers.
@@ -179,7 +179,7 @@ object AdzunaSourceAdapterSuite extends TestSuite:
       val job = makeJob(description = "The full description", redirectUrl = Some("https://example.com/ad/1"))
       val content = results(job)
 
-      val (postings, _) = extractFor(baseConfig, content)
+      val postings = extractFor(baseConfig, content).postings
       val posting = postings.head
       assert(posting.rawText == write(job, indent = 2))
       assert(posting.description == "The full description")
@@ -187,7 +187,7 @@ object AdzunaSourceAdapterSuite extends TestSuite:
 
     test("missing redirect URL falls back to an empty string"):
       val job = makeJob(redirectUrl = None)
-      val (postings, _) = extractFor(baseConfig, results(job))
+      val postings = extractFor(baseConfig, results(job)).postings
       assert(postings.head.jobPostUrl == "")
 
     test("attendance defaults to OnSite, even for part-time contracts"):
@@ -197,7 +197,7 @@ object AdzunaSourceAdapterSuite extends TestSuite:
       val fullTime = makeJob(contractTime = Some(ContractTime.FullTime))
       val none = makeJob()
 
-      val (postings, _) = extractFor(baseConfig, results(partTime, fullTime, none))
+      val postings = extractFor(baseConfig, results(partTime, fullTime, none)).postings
       assert(postings.forall(_.attendance == Attendance.OnSite))
 
     test("contract_type Contract maps to a 1-year contract, otherwise full-time"):
@@ -205,7 +205,7 @@ object AdzunaSourceAdapterSuite extends TestSuite:
       val permanent = makeJob(contractType = Some(ContractType.Permanent))
       val none = makeJob()
 
-      val (postings, _) = extractFor(baseConfig, results(contract, permanent, none))
+      val postings = extractFor(baseConfig, results(contract, permanent, none)).postings
       assert(postings.head.jobType == JobType.Contract(1, ContractTermUnit.Years))
       assert(postings(1).jobType == JobType.FullTime)
       assert(postings(2).jobType == JobType.FullTime)
@@ -215,14 +215,14 @@ object AdzunaSourceAdapterSuite extends TestSuite:
       val single = makeJob(salaryMin = Some(60000.0))
       val unlisted = makeJob()
 
-      val (postings, _) = extractFor(baseConfig, results(bounded, single, unlisted))
+      val postings = extractFor(baseConfig, results(bounded, single, unlisted)).postings
       assert(postings.head.compensation == Compensation.SalaryBounded(50000, 75000))
       assert(postings(1).compensation == Compensation.Salary(60000))
       assert(postings(2).compensation == Compensation.Unlisted)
 
       // a max that isn't above the min falls back to the single salary
       val inverted = makeJob(salaryMin = Some(80000.0), salaryMax = Some(70000.0))
-      val (invertedPostings, _) = extractFor(baseConfig, results(inverted))
+      val invertedPostings = extractFor(baseConfig, results(inverted)).postings
       assert(invertedPostings.head.compensation == Compensation.Salary(80000))
 
     test("company prefers display_name, then canonical name, else Unknown"):
@@ -232,9 +232,9 @@ object AdzunaSourceAdapterSuite extends TestSuite:
       val noCompany = makeJob()
       val emptyCompany = makeJob(company = Some(schemas.Company(None, None)))
 
-      val (postings, _) = extractFor(
+      val postings = extractFor(
         baseConfig,
-        results(withDisplay, withCanonical, displayWins, noCompany, emptyCompany))
+        results(withDisplay, withCanonical, displayWins, noCompany, emptyCompany)).postings
       assert(postings.head.hiringCompany.name == "Acme Corp")
       assert(postings(1).hiringCompany.name == "acme-corp")
       assert(postings(2).hiringCompany.name == "Acme Corp")
@@ -256,9 +256,9 @@ object AdzunaSourceAdapterSuite extends TestSuite:
       val noLocality = makeJob(location = Some(schemas.Location(None, None)))
       val noLocation = makeJob()
 
-      val (postings, _) = extractFor(
+      val postings = extractFor(
         baseConfig,
-        results(full, areaFallback, noLocality, noLocation))
+        results(full, areaFallback, noLocality, noLocation)).postings
 
       assert(postings.head.location == Place(
         city = "Boston, MA",
@@ -281,7 +281,7 @@ object AdzunaSourceAdapterSuite extends TestSuite:
     test("country comes from the config code, mapped case-insensitively"):
       def countryFor(code: String): Country =
         val config = baseConfig.copy(country = code)
-        val (postings, _) = extractFor(config, results(makeJob()))
+        val postings = extractFor(config, results(makeJob())).postings
         postings.head.hiringCompany.country
 
       assert(countryFor("US") == Country.US)
@@ -296,7 +296,7 @@ object AdzunaSourceAdapterSuite extends TestSuite:
       // the adapter parses it into an Instant for the cache's
       // published_epoch column
       val job = makeJob()
-      val (postings, _) = extractFor(baseConfig, results(job))
+      val postings = extractFor(baseConfig, results(job)).postings
       assert(postings.head.publishDate.contains(Instant.parse("2026-12-18T09:00:00Z")))
 
     // ------------------------------------------------------------------
@@ -316,11 +316,11 @@ object AdzunaSourceAdapterSuite extends TestSuite:
 
       mockManager.withRoutes(serveJson(searchResultsJson(expected))):
         val fetched = Await.result(adapter.fetch(), Timeout)
-        val (postings, failures) = extractFor(baseConfig, fetched)
+        val extracted = Await.result(Adzuna(baseConfig).extract(fetched), Timeout)
 
-        assert(failures.isEmpty)
-        assert(postings.length == 1)
-        val posting = postings.head
+        assert(extracted.failures.isEmpty)
+        assert(extracted.postings.length == 1)
+        val posting = extracted.postings.head
         assert(posting.title == "Scala Developer")
         assert(posting.jobType == JobType.Contract(1, ContractTermUnit.Years))
         assert(posting.compensation == Compensation.SalaryBounded(90000, 110000))

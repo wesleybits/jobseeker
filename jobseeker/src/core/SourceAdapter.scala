@@ -19,10 +19,14 @@ trait SourceAdapterConfig[Query]:
   * perform a basic data fetch, and then extract that fetch into a collection of
   * JobPostings and ExtractionFailures.
   *
-  * Important type parameters include:
+ * Important type parameters include:
   *   - `FetchT`: The datatype of the entire fetched batch, including any
   *     wrapper metadata that may be included in the fetch
   *   - `PostT`: The datatype of an individual unextracted post
+  *
+  * Extraction problems are collected into the top-level `ExtractFailure`
+  * (see `PipelineWrappers.scala`), which references failed raw posts by
+  * stable ID; `Raws` remains the source of truth for payloads.
   *
   * ## Implementation notes:
   *   1. `makeRawBytes` must be stable and reversible. A good test for this is
@@ -32,28 +36,10 @@ trait SourceAdapterConfig[Query]:
   *      to handle errors like that. Look to stderr, or override
   *      `ExexutionContext.reportFailure` to pick these up.
   *   3. `extract` must never throw. Instead, collect any problems extracting
-  *      JobPosting fields into a Vector[ExtractFailure]
+  *      JobPosting fields into a Vector[ExtractFailure], carried in the
+  *      returned `Extracted`.
   */
 trait SourceAdapter[FetchT, PostT]:
-
-  /** An extraction failure. It represents a problem that occurred while
-    * extracting a JobPosting from a PostT
-    *
-    * @param stableId
-    *   The stable ID of the failed PostT
-    * @param raw
-    *   The raw PostT itself
-    * @param reason
-    *   Reason why it failed
-    * @param stackTrace
-    *   An optional stack trace if something threw
-    */
-  case class ExtractFailure(
-      stableId: Vector[Byte],
-      raw: PostT,
-      reason: String,
-      stackTrace: Array[StackTraceElement] = Array.empty
-  )
 
   /** Get the stable ID from a PostT. Uses `makeRawBytes` to get the PostT's
     * hash digest bytes.
@@ -89,26 +75,34 @@ trait SourceAdapter[FetchT, PostT]:
   /** Fetch a batch of job posts. This should be async and non-blocking, so
     * it returns a Future instead of a bare FetchT
     *
+    * The fetch result is wrapped in a `Raws`, carrying the config's tag
+    * alongside the payload, so the batch can be traced back to the
+    * configuration that produced it and flow through the pipeline.
+    *
     * It's OK for this to throw.
     *
     * @return
-    *   A future FetchT
+    *   A future Raws wrapping the fetched payload
     */
-  def fetch()(using ExecutionContext): Future[FetchT]
+  def fetch()(using ExecutionContext): Future[Raws[FetchT]]
 
-  type Extraction = Future[(Vector[JobPosting], Vector[ExtractFailure])]
-  /** Extract a Vector[JobPosting] from a FetchT.
+  type Extraction = Future[Extracted]
+  /** Extract an Extracted from a Raws.
     *
     * This must not throw. If there are any extraction errors, then include
-    * these in the second return value as a Vector[ExtractFailure].
+    * these in the Extracted's failures as a Vector[ExtractFailure].
+    *
+    * The Raws carries the config tag alongside the payload, so extraction
+    * can stamp postings with source attribution without reading it back
+    * from the payload.
     *
     * @param content
-    *   The FetchT to extract JobPostings from
+    *   The Raws to extract JobPostings from
     * @return
-    *   Both the extracted JobPostings, along with any ExtractFailures that
+    *   The extracted JobPostings, alongside any ExtractFailures that
     *   occurred during processing.
     */
-  def extract(content: FetchT): Extraction
+  def extract(content: Raws[FetchT]): Extraction
 
 
   /**

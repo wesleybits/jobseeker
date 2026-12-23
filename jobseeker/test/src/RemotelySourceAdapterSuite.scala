@@ -55,9 +55,8 @@ object RemotelySourceAdapterSuite extends TestSuite:
 
   val baseConfig = remotely.Config(tag = "unittest", rootUrl = mockManager.url)
 
-  /** An adapter instance used to name ExtractFailure in signatures. */
+  /** An adapter instance used to hash listings for stable-ID assertions. */
   private val adapter = Remotely(baseConfig)
-  private type ExtractFailure = adapter.ExtractFailure
 
   def listing(
       slug: String = "scala-dev",
@@ -93,11 +92,13 @@ object RemotelySourceAdapterSuite extends TestSuite:
     empty.route:
       case listingsRoute(_) => Response.ok().json.text(body)
 
-  /** Extract through a fresh adapter for the given config. Returns postings
-    * and failures from whatever adapter instance performed the extraction.
+  /** Extract through a fresh adapter for the given config, wrapping the
+    * content in a Raws tagged like the config. Returns the Extracted from
+    * whatever adapter instance performed the extraction.
     */
   def extractFor(config: remotely.Config, content: JobListingsResponse) =
-    Await.result(Remotely(config).extract(content), Timeout)
+    val raws = Raws(tag = config.tag, payload = content)
+    Await.result(Remotely(config).extract(raws), Timeout)
 
   val tests = Tests:
 
@@ -135,7 +136,8 @@ object RemotelySourceAdapterSuite extends TestSuite:
 
     // ------------------------------------------------------------------
     // fetch: "Given a Config, fetch job posts. Implementation must never
-    // throw." The fetch result passes through what the API returned.
+    // throw." The fetch result is wrapped in a Raws carrying the config
+    // tag; the payload passes through what the API returned.
     // ------------------------------------------------------------------
     test("fetch returns the fetched listings response"):
       val expected = listingsResponse(Vector(
@@ -144,16 +146,17 @@ object RemotelySourceAdapterSuite extends TestSuite:
 
       mockManager.withRoutes(serveListJson(write(expected))):
         val fetched = Await.result(Remotely(baseConfig).fetch(), Timeout)
-        assert(fetched == expected)
+        assert(fetched.tag == baseConfig.tag)
+        assert(fetched.payload == expected)
 
     // ------------------------------------------------------------------
     // extract: "must never throw", returns postings alongside failures.
     // ------------------------------------------------------------------
     test("extract never throws on empty listings"):
       val content = listingsResponse(Vector.empty)
-      val (postings, failures) = extractFor(baseConfig, content)
-      assert(postings.isEmpty)
-      assert(failures.isEmpty)
+      val extracted = extractFor(baseConfig, content)
+      assert(extracted.postings.isEmpty)
+      assert(extracted.failures.isEmpty)
 
     test("extract returns postings for every listing with source tagging"):
       val withDescription = listing(
@@ -184,8 +187,9 @@ object RemotelySourceAdapterSuite extends TestSuite:
             job = detailPlain)))
 
       mockManager.withRoutes(router):
-        val (postings, failures) = extractFor(baseConfig, content)
-        assert(failures.isEmpty)
+        val extracted = extractFor(baseConfig, content)
+        val postings = extracted.postings
+        assert(extracted.failures.isEmpty)
         assert(postings.length == 3)
         assert(postings.map(_.title) == Vector("Scala Developer", "Rust Engineer", "Go Developer"))
         assert(postings.forall(_.source == SourceTag.Remotely(baseConfig.tag)))
@@ -222,8 +226,9 @@ object RemotelySourceAdapterSuite extends TestSuite:
         description = Some("<p>Write Rust all day</p>"))
 
       val content = listingsResponse(Vector(dated, undated))
-      val (postings, failures) = extractFor(baseConfig, content)
-      assert(failures.isEmpty)
+      val extracted = extractFor(baseConfig, content)
+      val postings = extracted.postings
+      assert(extracted.failures.isEmpty)
       assert(postings.length == 2)
       assert(postings.head.publishDate.contains(Instant.ofEpochSecond(1797584400L)))
       assert(postings(1).publishDate.isEmpty)
@@ -240,11 +245,11 @@ object RemotelySourceAdapterSuite extends TestSuite:
 
       mockManager.withRoutes(serveListJson(write(expected))):
         val fetched = Await.result(Remotely(baseConfig).fetch(), Timeout)
-        val (postings, failures) = extractFor(baseConfig, fetched)
+        val extracted = Await.result(Remotely(baseConfig).extract(fetched), Timeout)
 
-        assert(failures.isEmpty)
-        assert(postings.length == 1)
-        val posting = postings.head
+        assert(extracted.failures.isEmpty)
+        assert(extracted.postings.length == 1)
+        val posting = extracted.postings.head
         assert(posting.title == "Scala Developer")
         assert(posting.source == SourceTag.Remotely(baseConfig.tag))
         assert(posting.hiringCompany.name == "Acme Corp")

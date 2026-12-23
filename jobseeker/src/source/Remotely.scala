@@ -48,13 +48,16 @@ class Remotely(config: Config) extends SourceAdapter[schemas.JobListingsResponse
     * a pass-through of what Remotely returned. Multi-page fetches are re-wrapped
     * into one page, with `updated_at` taken from the last walked page.
     *
+    * The walked page is wrapped in a `Raws` carrying the config's tag, so the
+    * batch is traceable to the configuration that produced it.
+    *
     * @param config
     *   A config object that determines what we're searching for, and how to
     *   get it.
     * @return
-    *   An async fetching of the requested job posts.
+    *   An async fetching of the requested job posts, wrapped in a Raws.
     */
-  def fetch()(using ExecutionContext): Future[schemas.JobListingsResponse] =
+  def fetch()(using ExecutionContext): Future[Raws[schemas.JobListingsResponse]] =
     val pageSize = config.query.targetMatches max 1 min 100
 
     def walk(
@@ -81,11 +84,13 @@ class Remotely(config: Config) extends SourceAdapter[schemas.JobListingsResponse
               // flatMap chains each walked page without blocking the caller
               walk(offset + pageSize, collected, Some(page))
 
-    walk(0, Vector.empty, None)
+    // the page-walking machinery works in bare responses; wrap the final
+    // result once, here, so the tag rides on the pipeline-facing type
+    walk(0, Vector.empty, None).map(page => Raws(tag = config.tag, payload = page))
 
   /**
-    * Extract data from `content` to fill a JobPosting, with what failed as a
-    * Vector[ExtractFailure]
+    * Extract data from `content` to fill a JobPosting, collecting any
+    * extraction problems as ExtractFailures in the returned Extracted.
     *
     * Applies the config's QueryConfig refinement pass to the listings before
     * extraction, drops the listings the refinement rejects, and fetches each
@@ -100,16 +105,18 @@ class Remotely(config: Config) extends SourceAdapter[schemas.JobListingsResponse
     * @param config
     *   A config object that determines what we're searching for, and how to
     *   get it.
+    * @param content
+    *   The Raws to extract from; its payload carries the listings
     * @return
-    *   Both the successfully extracted JobPostings, with what failed
+    *   The successfully extracted JobPostings, with what failed
     *   extraction
     */
-  def extract(content: schemas.JobListingsResponse): Extraction =
+  def extract(content: Raws[schemas.JobListingsResponse]): Extraction =
     // extract has no ExecutionContext parameter per the SourceAdapter
     // contract, so detail fetches run on the global pool
     given ExecutionContext = ExecutionContext.global
 
-    val kept = content.jobs.filter(passesRefinement)
+    val kept = content.payload.jobs.filter(passesRefinement)
 
     val acc = Vector.newBuilder[JobPosting]
     val failed = Vector.newBuilder[ExtractFailure]
@@ -124,7 +131,6 @@ class Remotely(config: Config) extends SourceAdapter[schemas.JobListingsResponse
         case Failure(exn) =>
           failed += ExtractFailure(
             stableId = stableId,
-            raw = listing,
             reason = Option(exn.getMessage)
               .getOrElse(s"${exn.getClass.getSimpleName}"),
             stackTrace = exn.getStackTrace)
@@ -132,7 +138,7 @@ class Remotely(config: Config) extends SourceAdapter[schemas.JobListingsResponse
     // walk the kept listings one at a time, chaining detail fetches without
     // blocking the calling thread
     def loop(rest: Vector[schemas.JobListing]): Extraction =
-      if rest.isEmpty then Future.successful((acc.result(), failed.result()))
+      if rest.isEmpty then Future.successful(Extracted(acc.result(), failed.result()))
       else
         val listing = rest.head
         val others = rest.tail
