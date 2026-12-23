@@ -18,6 +18,7 @@ the deduplicator — that is a separate, later stage. See
 
 This document is a guideline, not a strict standard, per the convention in
 `docs/MVP.md`.
+```
 
 ---
 
