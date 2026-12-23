@@ -25,6 +25,7 @@ documents get updated to match what was learned.
 | Document | Subject | Status |
 |---|---|---|
 | `docs/CACHE_SCHEMA.md` | SQLite cache schema, persistence-layer selection, dedupe rules, `init()` verification | Design complete; persistence layer partially stubbed (`DB` connection manager, `init()` stubbed) |
+| `docs/normalization/Normalizer.md` | Normalizer rules: publish-date filtering, HTML stripping (JSoup), title-case normalization; purity contract | Draft; implementation on hold pending pipeline progress types |
 | `README.md` | Environment setup, Theater description, model selection | Current |
 | `THOUGHTS_AND_NOTES.md` | Agentic workflow notes, ongoing discussion | Living |
 | `AGENTS.md` | Agent agreement and project conventions | Living |
@@ -48,7 +49,8 @@ A local-first CLI that ingests job postings from multiple sources, scores them a
 - Local-first, single-command run: `jobseeker run --config config/`
 - Two source adapters for the first release: Adzuna and Remotely, both HTTP
   JSON APIs
-- Deterministic hard filtering before any LLM call
+- Deterministic filtering happens in the source adapters, before any LLM call;
+  there is no separate hard-filter pipeline stage
 - `tev1` scoring via `/v1/systemone`
 - Markdown output for all reports and drafts
 - Durable state in a SQLite cache (`docs/CACHE_SCHEMA.md`), replacing the
@@ -76,9 +78,23 @@ A local-first CLI that ingests job postings from multiple sources, scores them a
 ### Stage graph
 
 ```
-[Fanout per configured SouceAdapter] SourceAdapter -> RawPayload -> ExtractedJob -> NormalizedJobPosting
-  -> Dedupe -> HardFilter -> [Fanin] -> Tev1Score -> Rank -> Report / Drafts
+[Fanout per configured SourceAdapter] SourceAdapter -> Raws -> Extracted -> Normalized
+  -> Deduplicated -> Scored -> [Fanin] -> Report
 ```
+
+The pipeline operates on `JobPosting`s throughout. The progress types
+(`Raws`, `Extracted`, `Normalized`, `Deduplicated`, `Scored`, `Report`) are
+stubbed in `jobseeker/src/core/PipelineWrappers.scala`; each marks the output
+at the end of one stage and carries the postings plus any failures or metadata
+the next stage needs. Reporting runs in an aggregation step over the fan-in
+and produces a single `Report` instance.
+
+**Accounting principle.** Everything the pipeline takes out rides forward:
+extraction failures, normalization rejections, and dedupe collisions travel
+through the stage wrappers (`Normalized`, `Deduplicated`, `Scored`) into the
+fan-in, so the `Report` can give an accounting of what didn't make it all the
+way through, where things failed, and largely why. This matches the existing
+convention that problems are collected rather than thrown.
 
 There is a `theater` module that handles the graph processing. It is the only
 deliberately separate module in the project; see section 3.
@@ -91,10 +107,13 @@ than guidance.
 
 What is settled comes from `jobseeker.core.SourceAdapter`:
 
-- `fetch` is fully impure, wrapping the I/O action, and returns a `Future`. It
+- `fetch` is fully impure, wrapping the I/O action, and returns a `Future[Raws[FetchT]]`. It
   is allowed to throw; the processing streams are durable enough to handle it.
 - `extract` must never throw. Extraction problems are intercepted and collected
-  into a `Vector[ExtractFailure]` alongside the extracted postings.
+  into a `Vector[ExtractFailure]` alongside the extracted postings, returned
+  as an `Extracted`. `extract` takes a `Raws[FetchT]`, so the config tag rides
+  along for source attribution. Failures reference the failed raw post by
+  stable ID; `Raws` remains the source of truth for payloads.
 - `makeRawBytes` must not throw, and must be stable and reversible — an
   identical `PostT` can be parsed back from the bytes it produced.
 - `nlpExtractor` is the optional LLM path, used where deterministic processing
@@ -129,7 +148,7 @@ no dependency edges of their own:
 | `jobseeker.core` | Canonical domain types, `SourceAdapter` and `SourceAdapterConfig`, `CacheConfig`, per-source client and config objects under `core.adzuna` and `core.remotely` |
 | `jobseeker.source` | `SourceAdapter` implementations: `Adzuna`, `Remotely` |
 | `jobseeker.persistence` | `DB`, the SQLite connection manager (`usingConnection`, `init()`, `close()`); connection handling only, no statements |
-| `jobseeker.normalization` | `Normalizer`: publish-date filtering, HTML stripping, title-case normalization |
+| `jobseeker.normalization` | `Normalizer`: publish-date filtering, HTML stripping, title-case normalization. Stateless utility object; pure, no `DB` handle. Rules in `docs/normalization/Normalizer.md` |
 
 Dependencies between packages are not enforced by the build, so they are a
 code-review concern rather than a compile-time one. `jobseeker.core` is still
@@ -248,6 +267,12 @@ Nothing in this section is implemented. There is no Ollama client under
 `jobseeker/src`. It is recorded here as the intended contract, to be worked
 after the normalizer.
 
+**`tev1` is the decision engine.** Section 8's scoring description — a
+decision engine weighing matching criteria drawn from the `WorkProfile` —
+refers to this contract, not a separate component. The interface to it is
+not yet specified; that will be worked when the scorer is implemented, using
+the Ollama OpenAPI JSON the user will provide.
+
 No Ollama client exists yet, so no request or response codec has been written.
 `docs/apis/` currently holds specs for Adzuna and Remotely only. Whether Ollama
 publishes an OpenAPI document upstream is unverified; if it does not, one will
@@ -310,7 +335,20 @@ Initial thresholds (tunable):
 | `0.35–0.60` | review |
 | `> 0.60` | accept |
 
-Hard filters run before tev1 and short-circuit on the first `Fail`. Only ambiguous conditions defer to tev1.
+Hard filtering is handled by the source adapters, before any LLM call; there
+is no separate hard-filter stage in the pipeline. Only ambiguous conditions
+defers to tev1.
+
+Scoring uses a decision engine to weigh matching criteria. Criteria are
+elements of the user's `WorkProfile`, and scores are recorded as a `Double`
+between 0 and 1. The decision engine **is `tev1`** (section 7): hosted by a
+local Ollama, using the SystemOne API. The exact specification is undecided
+until the scorer is implemented; the weights and thresholds above are
+starting values, not a settled contract.
+
+Ranking is part of the reporting fan-in and aggregation rather than its own
+stage: ranking is not workable without a view of the rest of the collected
+dataset, which only the aggregation step has.
 
 Note that dedupe is no longer specified here. It is specified in
 `docs/CACHE_SCHEMA.md` section 5, which supersedes the earlier
@@ -338,3 +376,14 @@ source-posting-id-then-URL-then-company-title-location rule.
 | 2026-12-23 | Section 3: `jobseeker.caching` package removed; `jobseeker.persistence` (`DB` connection manager) and `jobseeker.normalization` (`Normalizer`) recorded in the package table |
 | 2026-12-23 | Section 4: corrected `CacheConfig` to expose `jdbcUrl`, matching the code |
 | 2026-12-23 | Section 1b: `CACHE_SCHEMA.md` status updated — persistence layer partially stubbed rather than unstubbed |
+| 2026-12-23 | Section 1b: added `docs/normalization/Normalizer.md` to the design document index |
+| 2026-12-23 | Section 3: `jobseeker.normalization` recorded as a pure stateless utility object with no `DB` dependency; rules delegated to `docs/normalization/Normalizer.md` |
+| 2026-12-23 | Noted that normalization implementation is on hold until the pipeline progress types (`ExtractedJob`, `NormalizedJobPosting`) exist; source adapters will be refactored onto them afterward |
+| 2026-12-23 | Section 2: stage graph renamed onto the progress types in `jobseeker/src/core/PipelineWrappers.scala` (`Raws`, `Extracted`, `Normalized`, `Deduplicated`, `Scored`, `Report`); fixed the "SouceAdapter" typo; recorded that the pipeline operates on `JobPosting`s and reporting aggregates into a single `Report` |
+| 2026-12-23 | Sections 1, 2, 8: dropped the `HardFilter`, `Tev1Score`, and `Rank` pipeline stages. Filtering is handled by the source adapters; ranking is part of the reporting fan-in/aggregation, which needs a view of the whole collected dataset. Scoring spec (decision engine, `Double` scores in 0–1, criteria drawn from `WorkProfile`) is left undecided until the scorer is implemented |
+| 2026-12-23 | Sections 7–8: recorded that `tev1` *is* the decision engine — local Ollama, SystemOne API. The interface spec is deferred until the scorer is implemented, using the OpenAPI JSON the user will provide |
+| 2026-12-23 | Section 2: `extract` now returns `Extracted` (postings plus top-level `ExtractFailure`s) instead of a tuple; `ExtractFailure` moved out of `SourceAdapter` into `PipelineWrappers.scala`, referencing failed raws by stable ID only — `Raws` remains the payload source of truth. Adapters and their suites updated to match |
+| 2026-12-23 | Section 2: `fetch` now returns `Future[Raws[FetchT]]`, carrying the config tag alongside the payload so each fetched batch is traceable to the configuration that produced it. Adapters wrap their results at the pipeline boundary; both adapter suites assert on the wrapper |
+| 2026-12-23 | Section 2: `extract` now takes a `Raws[FetchT]`, so the config tag flows through extraction for source attribution; the fetch-then-extract handoff is fully typed (`Raws -> Extracted`) |
+| 2026-12-23 | Section 2: `Normalized.rejected` now carries `Rejected` pairs (posting plus reason), linking each rejected posting to why it left the pipeline; the `Normalizer` stub is a pure object with `normalize(Extracted): Normalized`. Implementation still on hold pending the stage wiring |
+| 2026-12-23 | Section 2: recorded the accounting principle — extraction failures, normalization rejections, and dedupe collisions ride forward through the stage wrappers into the fan-in, so the `Report` accounts for what didn't make it through. `Normalized` gains carried-forward `failures`; `Deduplicated` gains `failures` and `rejected`; `Scored` gains all three error vectors |
