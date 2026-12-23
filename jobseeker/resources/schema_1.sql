@@ -173,3 +173,4 @@ CREATE TABLE schema_meta (
 );
 
 INSERT INTO schema_meta VALUES ('dedupe_key_version', '1');
+INSERT INTO schema_meta VALUES ('schema_version', '1')
