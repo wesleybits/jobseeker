@@ -1,14 +1,15 @@
 # Cache Schema Design — scala-jobseeker
 
-Status: **Design / In progress — open items in sections 4.5, 5, and 7**
-Last updated: **2026-12-22**
+Status: **Design / In progress — open items in section 7; 4.5 resolved**
+Last updated: **2026-12-23**
 Owner: wesle
 
 Design notes for the durable cache: a SQLite database that stores `JobPosting`
 values losslessly, deduplicates across sources, and stays portable as a single
 file. This document is a checkpoint for the design work, not an implemented
 schema. `build.mill` declares `org.xerial:sqlite-jdbc:3.55.0` and
-`org.playframework.anorm::anorm:3.1.0`; the cache code itself is unstubbed.
+`org.playframework.anorm::anorm:3.1.0`; the persistence layer is partially
+stubbed: `DB` exists as a connection manager, `init()` is a documented stub.
 
 ---
 
@@ -18,17 +19,33 @@ schema. `build.mill` declares `org.xerial:sqlite-jdbc:3.55.0` and
   supersedes D-005 ("Stateless MVP; run directories are the only
   persistence") and partially reverses D-007 (JDBC deferred) for cache purposes
   only.
-- `jobseeker.core.CacheConfig` already exists:
-  `case class CacheConfig(databaseFile: String)`, exposing
-  `jdbcPath = s"jdbc:sqlite:${databaseFile}"`.
-- `jobseeker.caching.JobPostingCache` exists as a stubbed class in
-  `jobseeker/src/caching/PostCache.scala`. All four methods return `Try`, and
-  `CacheError(path, reason)` is its error type.
-- `JobPostingCache.load` takes `Vector[Vector[Byte]]`, matching
-  `JobPosting.stableId` and the `BLOB` column. This was retyped from
-  `Vector[String]` so the signature agrees with the model.
-- All database access goes through a single actor. There are no concurrent
-  readers or writers. Some operations are inherently batched for throughput.
+- `jobseeker.core.CacheConfig` exists:
+  `case class CacheConfig(databaseFile: Option[String] = None)`, exposing
+  `jdbcUrl`. When `databaseFile` is `None`, the URL targets the private
+  `:memory:` database (`jdbc:sqlite::memory:`), which is what test fixtures
+  use; when defined, the value must be a valid relative path to a database
+  file or a location where one should be created.
+- `jobseeker.persistence.DB` exists in `jobseeker/src/persistance/DB.scala`.
+  `JobPostingCache` no longer exists; it was replaced by `DB`, a connection
+  manager similar to Play's `DB` object:
+  - `usingConnection[A](fn: sql.Connection => A): Future[A]` runs a function
+    against the managed connection. The function receives the connection as a
+    given so Anorm operations can use it directly. Connections commit on
+    success; a thrown exception triggers a rollback and is pushed up into the
+    returned `Future`.
+  - `init(): Future[Unit]` is a documented stub; its verification strategy is
+    specified in section 4.5.
+  - `close(): Unit` is implemented and stops the connection actor; `DB` also
+    implements `AutoCloseable`, so it composes with `util.Using`.
+  - Internally, a single actor serializes all work on one `java.sql.Connection`,
+    preserving the single-writer property while still giving the rest of the
+    application async access.
+- **Database activity is implemented strictly in the objects that need to touch
+  the database.** `DB` manages connections and lifecycle only; statements are
+  written where they are used, not centralized behind a cache class.
+- All database access is serialized through the single connection actor. There
+  are no concurrent readers or writers. Some operations are inherently batched
+  for throughput.
 - Motivation for SQLite over a file tree: one portable file instead of a large
   directory tree, and better query flexibility over postings.
 
@@ -535,11 +552,11 @@ fit, but it should not be wired to a statement that is still being reworked.
   only the `.db` loses uncommitted frames. That contradicts the portability
   reason for choosing SQLite. If WAL is adopted anyway, the actor needs
   `PRAGMA wal_checkpoint(TRUNCATE)` on shutdown.
-- **`MVP.md` is out of sync.** Section 1 lists "no database, no durable state"
-  and "Filesystem artifacts per run"; acceptance criteria include "No database
-  or live IMAP is required"; and T-48 specifies dedupe by source posting id,
-  then normalized URL, then company+title+location. All of that now conflicts
-  with this design. `MVP.md` needs a decisions-log entry and a changelog row.
+- **`MVP.md` was out of sync; now realigned.** Its stale sections 1, 5, and
+  acceptance criteria were removed in an earlier pass, and section 8 now
+  points here for dedupe. As of 2026-12-23 its package table also lists
+  `jobseeker.persistence` and `jobseeker.normalization` instead of the removed
+  `jobseeker.caching`. No further conflicts are known.
 
 ---
 
@@ -550,18 +567,23 @@ fit, but it should not be wired to a statement that is still being reworked.
   `getEpochSecond`/`ofEpochSecond`. Hand-written regardless of library choice;
   see section 2b.
 - The `dedupe_key` normalization function.
-- The cache actor itself.
-- `JobPostingCache.init()` against the section 4.5 verification strategy.
-- Migration strategy for the `dedupe_key_version` recomputation path, and for
-  `schema_version` bumps.
-- Fixture and test plan. The cache actor is I/O, so tests need an in-memory or
-  temp-file SQLite database to stay isolated; that is achievable without
-  external fixtures.
+- The database-touching objects themselves — statements are written per-user,
+  not behind a cache class (section 1).
+- `DB.init()` against the section 4.5 verification strategy, including its
+  exception cases. Currently a documented stub.
 
 ### Resolved since the initial checkpoint
 
 - JDBC driver dependency. `build.mill` now declares `org.xerial:sqlite-jdbc:3.55.0`
   and `org.playframework.anorm::anorm:3.1.0`. This item is closed.
+
+### Deferred by decision
+
+- Cross-version upgrade path for `schema_version`. Deferred until an actual
+  upgrade need exists; see section 4.5.
+- Fixture and test plan. When written, database-touching tests will need an
+  in-memory or temp-file SQLite database to stay isolated; that is achievable
+  without external fixtures.
 
 ---
 
@@ -571,24 +593,86 @@ fit, but it should not be wired to a statement that is still being reworked.
 
 `init()` creates the schema when the database file is absent, and otherwise
 reads `schema_meta` for the `schema_version` key and compares it against the
-version the current DDL declares. A mismatch returns
-`Failure(CacheError(path, <description>))`. A version bump accompanies every
-edit to the section 3 DDL.
+version the current DDL declares. Failures throw; see the failure cases below.
+A version bump accompanies every edit to the section 3 DDL.
+
+We cannot ignore the case where `schema_version` is absent, but there's still
+something stored in the database. We shall not overwrite someone else's database,
+so the most responsible action here would be to halt any further action and
+throw an exception.
 
 Rejected alternatives:
 
 | Option | Rejected because |
 |---|---|
 | DDL text comparison | SQLite normalizes stored DDL in `sqlite_master`, so a string diff against section 3 will not match without re-parsing what was stored. |
-| Create-if-absent only | Leaves `init()`'s `Failure(CacheError(...))` branch unreachable. A schema drift would surface later as a CHECK or column error rather than at `init()`. |
+| Create-if-absent only | Leaves a verifiable failure branch in `init()` unreachable. A schema drift would surface later as a CHECK or column error rather than at `init()`. |
 | Constraint probing | Attempt rows violating each `CHECK` and confirm rejection. Checks behavior rather than text, which is attractive, but it writes to the database as a side effect of `init()`. Worth revisiting if the version check proves insufficient. |
+
+### Failure cases
+
+`init()` returns `Future[Unit]`, and failures surface as failed `Future`s. The
+verification proceeds in two parts:
+
+**Part 1 — check the schema and version:**
+
+1. `schema_meta` exists with columns `key TEXT PRIMARY KEY` and
+   `value TEXT NOT NULL`, and
+   `(SELECT value FROM schema_meta WHERE key = "schema_version") = "1"` —
+   do nothing; the schema is known and up-to-date.
+2. `schema_meta` does not exist — continue to part 2.
+3. The `schema_version` value is anything other than `"1"` — fail with
+   `MismatchingSchemaVersion(<found version number>)`.
+
+**Part 2 — check the database contents:**
+
+1. The database is new, or contains no schema — apply the schema script in
+   `jobseeker/resources/schema_1.sql`.
+2. The database contains a schema without `schema_version` — fail with
+   `NotOurDatabase(<database file path>)`. We shall not overwrite or alter an
+   existing database belonging to another application.
+
+**Exception shape.** The two failures are `case class`es extending
+`Exception`, so they pattern-match by type and carry the reporting payload
+(`MismatchingSchemaVersion(foundVersion: String)`,
+`NotOurDatabase(databaseFile: String)`). Since they extend `Exception`, a
+`case` match also works for extraction in `catch` blocks:
+
+```scala
+init().failed.map {
+  case MismatchingSchemaVersion(found) => ...
+  case NotOurDatabase(path) => ...
+}
+```
+
+`unapply` is not needed on top of `case class`; Scala 3 `case class`es already
+companion `unapply` for pattern matching.
+
+Applying `schema_1.sql` to a new database can itself throw — a corrupt or
+locked file underneath, for example. That is not given a dedicated exception
+class; the underlying JDBC exception propagates into the returned `Future`
+via `usingConnection`'s rollback-and-fail behavior.
+
+Both named failures are exceptional: `init()` is expected to succeed silently
+when the schema is already current or when it can be created from scratch, so
+there are no recoverable failure values to return.
 
 The version is bumped by hand. That is a known weakness: it can drift from
 reality if a DDL edit forgets the bump. The mitigation is procedural rather
 than mechanical — the bump is part of any schema edit, recorded in section 8.
+Though a weakness, this is an acceptable one since we don't expect to need much
+in the way of migrations. A better migration mechanism can be introduced later.
 
 `dedupe_key_version` stays separate from `schema_version`. The former tracks the
 section 5 normalization rules, which change independently of the DDL.
+
+### Upgrades (future work, deferred)
+
+Upgrading a database from one `schema_version` to another is deliberately out of
+scope. There is no application yet, only parts of one, so no deployed database
+can be ahead of or behind the DDL. When a real upgrade need emerges, its design
+will be written here at that time; until then, `MismatchingSchemaVersion`
+simply refuses to run rather than guessing at a migration.
 
 ---
 
@@ -619,3 +703,17 @@ section 5 normalization rules, which change independently of the DDL.
 | 2026-12-22 | Added `schema_version` seed row to `schema_meta`; bumped by hand on every DDL edit |
 | 2026-12-22 | Corrected stale claim in section 7: `sqlite-jdbc` and `anorm` are already declared in `build.mill` |
 | 2026-12-22 | Reopened section 4.2: `init()` verification was undocumented despite "no open items" |
+| 2026-12-23 | Section 4.5 expanded with escape clause to avoid overwriting data Jobseeker doesn't own |
+| 2026-12-23 | Relocate `init()` from `JobPostingCache` to `DB`; we may want this to persist other things, too |
+| 2026-12-23 | `JobPostingCache` removed; section 1 rewritten around `jobseeker.persistence.DB` (`usingConnection`, stubbed `init()`, implemented `close()`) |
+| 2026-12-23 | Decided: database activity lives strictly in the objects that need it; `DB` is connection management only |
+| 2026-12-23 | Corrected section numbering: `init()` verification lives in 4.5; the escape-clause changelog entry that pointed at 4.2 now points at 4.5 |
+| 2026-12-23 | Noted: `docs/MVP.md` still lists `jobseeker.caching` / `JobPostingCache` in its package table; needs its own pass |
+| 2026-12-23 | `MVP.md` realigned: package table updated to `jobseeker.persistence` and `jobseeker.normalization`; section 6 caveat closed |
+| 2026-12-23 | Decided: `init()` failure flow written as two explicit parts (schema/version check, then contents check) |
+| 2026-12-23 | Decided: failures are `case class` exceptions `MismatchingSchemaVersion(foundVersion)` and `NotOurDatabase(databaseFile)`; no `unapply` needed beyond the case-class default |
+| 2026-12-23 | Added exception cases for `init()` in section 4.5; failures surface as failed `Future`s |
+| 2026-12-23 | Noted: cross-version upgrades deferred until an actual upgrade need exists |
+| 2026-12-23 | Noted: `init()` applies `jobseeker/resources/schema_1.sql`; `CacheConfig` exposes `jdbcUrl` |
+| 2026-12-23 | `CacheConfig.databaseFile` retyped to `Option[String]`, defaulting to the private `:memory:` database for test fixtures; `jdbcUrl` documented and corrected |
+| 2026-12-23 | `DBSuite` written against the `DB` Scaladoc: isolated in-memory databases per test, observation helpers on the connection returned by `usingConnection`; only `init()`-dependent tests remain red against the stub |

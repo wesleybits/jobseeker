@@ -2,7 +2,7 @@
 # MVP Specification — scala-jobseeker
 
 Status: **Draft / Planning**
-Last updated: **2026-12-22**
+Last updated: **2026-12-23**
 Owner: wesle
 
 This is the high-level specification, and doubles as the index for the
@@ -24,7 +24,7 @@ documents get updated to match what was learned.
 
 | Document | Subject | Status |
 |---|---|---|
-| `docs/CACHE_SCHEMA.md` | SQLite cache schema, persistence-layer selection, dedupe rules, `init()` verification | Design complete; code unstubbed |
+| `docs/CACHE_SCHEMA.md` | SQLite cache schema, persistence-layer selection, dedupe rules, `init()` verification | Design complete; persistence layer partially stubbed (`DB` connection manager, `init()` stubbed) |
 | `README.md` | Environment setup, Theater description, model selection | Current |
 | `THOUGHTS_AND_NOTES.md` | Agentic workflow notes, ongoing discussion | Living |
 | `AGENTS.md` | Agent agreement and project conventions | Living |
@@ -128,12 +128,13 @@ no dependency edges of their own:
 | --- | --- |
 | `jobseeker.core` | Canonical domain types, `SourceAdapter` and `SourceAdapterConfig`, `CacheConfig`, per-source client and config objects under `core.adzuna` and `core.remotely` |
 | `jobseeker.source` | `SourceAdapter` implementations: `Adzuna`, `Remotely` |
-| `jobseeker.caching` | `JobPostingCache` over SQLite |
+| `jobseeker.persistence` | `DB`, the SQLite connection manager (`usingConnection`, `init()`, `close()`); connection handling only, no statements |
+| `jobseeker.normalization` | `Normalizer`: publish-date filtering, HTML stripping, title-case normalization |
 
 Dependencies between packages are not enforced by the build, so they are a
 code-review concern rather than a compile-time one. `jobseeker.core` is still
-the intended root: nothing in it depends on `jobseeker.source` or
-`jobseeker.caching`.
+the intended root: nothing in it depends on `jobseeker.source`,
+`jobseeker.persistence`, or `jobseeker.normalization`.
 
 Scoring, generation, reporting, and CLI packaging will arrive as packages when
 they are implemented, and will be split into modules only if there is a reason
@@ -159,7 +160,7 @@ ends up accepting:
 | `jobseeker.core.adzuna.QueryConfig` | Search parameters, snake-cased to match the API's query fields |
 | `jobseeker.core.remotely.Config` | `tag`, `query`, `rootUrl` |
 | `jobseeker.core.remotely.QueryConfig` | Client-side refinement filters, since the listings endpoint supports only pagination |
-| `jobseeker.core.CacheConfig` | `databaseFile`, exposing `jdbcPath` |
+| `jobseeker.core.CacheConfig` | `databaseFile`, exposing `jdbcUrl` |
 | `jobseeker.core.WorkProfile` | Worker profile: contact details, `workHistory`, `sideProjects`, `education`, `willingToMove` |
 
 `tag` on every `SourceAdapterConfig` exists so a `JobPosting` can be traced
@@ -334,3 +335,6 @@ source-posting-id-then-URL-then-company-title-location rule.
 | 2026-12-22 | Sections 7 and 8: marked aspirational |
 | 2026-12-22 | Recorded the decision that Nanbeige 4.3 was selected for extraction and draft generation |
 | 2026-12-22 | Noted that no Ollama API spec exists under `docs/apis/`, and that upstream publication is unverified |
+| 2026-12-23 | Section 3: `jobseeker.caching` package removed; `jobseeker.persistence` (`DB` connection manager) and `jobseeker.normalization` (`Normalizer`) recorded in the package table |
+| 2026-12-23 | Section 4: corrected `CacheConfig` to expose `jdbcUrl`, matching the code |
+| 2026-12-23 | Section 1b: `CACHE_SCHEMA.md` status updated — persistence layer partially stubbed rather than unstubbed |
