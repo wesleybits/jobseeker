@@ -25,7 +25,7 @@ documents get updated to match what was learned.
 | Document | Subject | Status |
 |---|---|---|
 | `docs/CACHE_SCHEMA.md` | SQLite cache schema, persistence-layer selection, dedupe rules, `init()` verification | Design complete for dedupe; persistence layer implemented (`DB` connection manager, `init()` verified per section 4.5) |
-| `docs/HANDOFF_DEDUPE.md` | Briefing for the dedupe working session: what's built, what remains, facts that cost time | Retired 2026-12-23: the batch writer is implemented and `CACHE_SCHEMA.md` sections 6–7 carry the remaining deferred work (periodic re-resolution pass) |
+| `docs/HANDOFF_DEDUPE.md` | Briefing for the deduplicate pipeline stage: what's built, the `Normalized -> Deduplicated` design questions, facts that cost time | Current as of 2026-12-23 |
 | `docs/normalization/Normalizer.md` | Normalizer rules: publish-date filtering, HTML stripping (JSoup), title-case normalization; purity contract | Implemented; documented behaviors covered by `NormalizerSuite` |
 | `README.md` | Environment setup, Theater description, model selection | Current |
 | `THOUGHTS_AND_NOTES.md` | Agentic workflow notes, ongoing discussion | Living |
@@ -420,3 +420,4 @@ source-posting-id-then-URL-then-company-title-location rule.
 | 2026-12-23 | Section 3: `jobseeker.dedupe.Resolver` implemented per `docs/CACHE_SCHEMA.md` section 5's Scala half — the first DB-touching object, statements written per-user inside `DB.usingConnection`; `ResolverSuite` covers the documented behaviors against isolated in-memory databases |
 | 2026-12-23 | Section 3: `jobseeker.dedupe.BatchWriter` implemented per `docs/CACHE_SCHEMA.md` section 5's SQL half — insert fast path, `posting_sources` upsert, flag-pending `UPDATE`, then `Resolver.resolveBlockOn` per touched block, one transaction per batch; `Resolver` gained `resolveBlockOn` as the connection-passing variant. `BatchWriterSuite` covers the documented behaviors against isolated in-memory databases |
 | 2026-12-23 | Section 1b: `HANDOFF_DEDUPE.md` marked retired — the dedupe handoff is complete; Section 1: the periodic re-resolution pass recorded in the deferred list, so the deferred work outlives the handoff |
+| 2026-12-23 | Section 1b: `HANDOFF_DEDUPE.md` replaced with a fresh briefing for the `Normalized -> Deduplicated` pipeline stage — cache pieces status, the stage's composition plan, open design questions, and durable facts |

@@ -324,8 +324,9 @@ the first agent I had an actual argument with. Switched back after Inkling did
 NOTHING but complain and think itself into a cognition death-spiral. I had high-hopes
 for this one: a bigger model that was a combo of mixture-of-experts and
 transformer-looping architectures. This let more, much smaller, experts occupy a
-smaller footprint on my GPU. I'll need to add some tuning to it later to make sure
-that it doesn't spin uselessly in doubt on my next try.
+smaller footprint on my GPU with the same or better accuracy than much larger
+frontier models. I'll need to add some tuning to it later to make sure that it
+doesn't spin uselessly in doubt on my next try.
 
 Fired up Qwen again, and got the DB design hashed out enough to spec, test, and
 implement `DB.init()`. This tries to determine if the database we're connecting
