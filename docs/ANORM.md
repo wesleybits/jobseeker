@@ -244,11 +244,11 @@ SQL("UPDATE t SET x = $x WHERE id = $id").execute()
 
 Anorm cannot run a multi-statement SQL string — `SQL(script).execute()`
 reports success but silently applies nothing (see traps, item 3). For a
-script like `jobseeker/resources/schema_1.sql`, split it yourself and run
+script like `jobseeker/resources/schema_2.sql`, split it yourself and run
 each statement through a raw JDBC `Statement`:
 
 ```scala
-val script = Using(scala.io.Source.fromResource("schema_1.sql"))(
+val script = Using(scala.io.Source.fromResource(DB.schemaScript))(
   _.getLines().map(_.replaceAll("--.*$", "")).mkString("\n")
 ).get
 val statements = script.split(";").map(_.trim).filter(_.nonEmpty)
@@ -314,6 +314,24 @@ re-learn these.
    foundVersionOpt match
      case Some("1") => ...
    ```
+
+8. **`Row.get` is package-private to anorm.** `row.get[T](name)` and
+   `row.getIndexed(i)` cannot be called from outside the `anorm` package.
+   The public surface is `row.asList` (a `List[Any]` where NULL columns are
+   `None` per the column metadata) and `Row.unapplySeq`. `PostingCodec`'s
+   row parsers read positionally through `asList`, which means a query must
+   select the columns in the order the parser expects — `rowColumns` on the
+   codec is the contract.
+
+9. **SQLite boxes every INTEGER as `java.lang.Integer`.** A column declared
+   `INTEGER` holding a value that fits in 32 bits arrives boxed as
+   `Integer`, not `Long`, so casting `asList` values to `Long` throws
+   `ClassCastException`. Widen through `Number.longValue()` instead of
+   casting — `PostingCodec.optLong` is the pattern.
+
+10. **`.as[T]` with a `.*` parser needs `List[T]`.** `parser.*` is a
+    `ResultSetParser[List[A]]`, so `.as(List[A](parser.*))` does not compile;
+    write `.as[List[A]](parser.*)`.
 
 ---
 

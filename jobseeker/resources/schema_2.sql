@@ -90,8 +90,21 @@ CREATE TABLE job_postings (
   -- Undated rows are allowed and match any dated row on the same dedupe_key.
   dedupe_key      TEXT NOT NULL,
   published_epoch INTEGER,
+
+  -- Fullest-wins detail measure, maintained on write (design 4.4).
+  -- detail_score is the populated-field count over the mergeable columns,
+  -- plus one bonus each for compensation, location, employment type, and
+  -- publish_date. company_* and the always-defined text columns are excluded:
+  -- they are NOT NULL on every row and would inflate every score equally.
+  -- detail_bonus is length(description) / 1000, floored, as tie-break.
+  detail_score INTEGER NOT NULL DEFAULT 0,
+  detail_bonus INTEGER NOT NULL DEFAULT 0,
+
+  -- active rows are settled and live; pending rows are candidates inside an
+  -- unresolved duplicate block; superseded rows are losers, retained because
+  -- rawText exists to debug extraction (design principle 5).
   status          TEXT NOT NULL DEFAULT 'active'
-                  CHECK (status IN ('active', 'superseded')),
+                  CHECK (status IN ('active', 'pending', 'superseded')),
   superseded_by   INTEGER REFERENCES job_postings(posting_id),
 
   source_id  INTEGER NOT NULL REFERENCES sources(source_id),
@@ -152,8 +165,18 @@ CREATE INDEX idx_postings_country ON job_postings(country);
 CREATE INDEX idx_postings_attend ON job_postings(attendance);
 CREATE INDEX idx_postings_title ON job_postings(title);
 CREATE INDEX idx_postings_company ON job_postings(company_name);
-CREATE INDEX idx_dedupe ON job_postings(dedupe_key, published_epoch);
-CREATE INDEX idx_status ON job_postings(status) WHERE status = 'active';
+
+-- Candidate-set lookup for the batch protocol (design section 5). The
+-- duplicate block is keyed on dedupe_key alone: published_epoch cannot join
+-- the index, because a NULL operand makes the window comparison unexpressible
+-- in SQL and the index would then be unusable for exactly the undated case
+-- design 4.3 allows.
+CREATE INDEX idx_dedupe_status ON job_postings(dedupe_key, status);
+
+-- Winner selection within a block: detail_score DESC, detail_bonus DESC.
+CREATE INDEX idx_dedupe_detail ON job_postings(dedupe_key, detail_score DESC, detail_bonus DESC);
+
+CREATE INDEX idx_status ON job_postings(status) WHERE status IN ('active', 'pending');
 
 -- Every source that produced a given posting. Enables cross-source attribution
 -- without collapsing rows. Attribution accumulates on merge (design 4.4).
@@ -173,4 +196,4 @@ CREATE TABLE schema_meta (
 );
 
 INSERT INTO schema_meta VALUES ('dedupe_key_version', '1');
-INSERT INTO schema_meta VALUES ('schema_version', '1')
+INSERT INTO schema_meta VALUES ('schema_version', '2')

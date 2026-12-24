@@ -35,6 +35,21 @@ object DB:
     override def getMessage: String =
       s"Database '$databaseFile' is not a Jobseeker database; refusing to alter it."
 
+  /** The schema version this manager declares, compared against the
+    * `schema_version` row of `schema_meta` by `init()`.
+    *
+    * Bumped by hand on every DDL edit, per docs/CACHE_SCHEMA.md section 4.5.
+    * The bump is procedural rather than mechanical, so it can drift from the
+    * DDL if an edit forgets it.
+    */
+  val currentSchemaVersion: String = "2"
+
+  /** The resource holding the DDL for [[currentSchemaVersion]]. Renamed with
+    * every version bump, so the two never disagree.
+    */
+  val schemaScript: String = "schema_2.sql"
+
+
   private enum Proto:
     case Run[A](reply: Actor[Try[A]], fn: sql.Connection => A)
     case Stop
@@ -79,19 +94,25 @@ class DB(config: CacheConfig)(using ExecutionContext) extends AutoCloseable:
 
   /** Check if the database needs to be initialized. Initialize it if necessary.
     *
+    * The schema version this manager expects is [[DB.currentSchemaVersion]],
+    * and the DDL that declares it is `schema_2.sql` in our resources. Both
+    * move together: a DDL edit bumps the constant and renames the script.
+    *
     * Verification proceeds in two parts:
     *
     * Part 1 — check the schema and version:
     *   - `schema_meta` exists with columns `key TEXT PRIMARY KEY` and
-    *     `value TEXT NOT NULL`, and its `schema_version` row reads `"1"`: do
-    *     nothing, the schema is known and up-to-date.
+    *     `value TEXT NOT NULL`, and its `schema_version` row reads
+    *     [[DB.currentSchemaVersion]]: do nothing, the schema is known and
+    *     up-to-date.
     *   - `schema_meta` does not exist: continue to part 2.
-    *   - The `schema_version` value is anything other than `"1"`: fail with
+    *   - The `schema_version` value is anything other than
+    *     [[DB.currentSchemaVersion]]: fail with
     *     `MismatchingSchemaVersion(<found version number>)`.
     *
     * Part 2 — check the database contents:
     *   - The database is new, or contains no schema: apply the
-    *     "schema_1.sql" script in our resources to build up our schema.
+    *     [[DB.schemaScript]] resource to build up our schema.
     *   - The database contains a schema without `schema_version`: fail with
     *     `NotOurDatabase(<database file path>)`, because we refuse to
     *     overwrite or alter an existing database belonging to another
@@ -119,7 +140,8 @@ class DB(config: CacheConfig)(using ExecutionContext) extends AutoCloseable:
           .as[List[String]](firstString)
       val foundVersionOpt = foundVersions.headOption
       foundVersionOpt match
-        case Some("1") => () // schema is known and up-to-date
+        // schema is known and up-to-date
+        case Some(found) if found == DB.currentSchemaVersion => ()
         case Some(found) => throw DB.MismatchingSchemaVersion(found)
         // schema_meta exists but carries no schema_version row: treat the
         // database as foreign and refuse to alter it.
@@ -140,10 +162,10 @@ class DB(config: CacheConfig)(using ExecutionContext) extends AutoCloseable:
         // to another application.
         throw DB.NotOurDatabase(config.databaseFile.getOrElse("<unknown>"))
 
-      // The database is new, or contains no schema: apply schema_1.sql.
+      // The database is new, or contains no schema: apply our schema script.
       // The script carries multiple statements (PRAGMAs, DDL, seed rows),
       // so strip comments, split on semicolons, and run each statement.
-      val script = Using(scala.io.Source.fromResource("schema_1.sql"))(
+      val script = Using(scala.io.Source.fromResource(DB.schemaScript))(
         _.getLines().map(_.replaceAll("--.*$", "")).mkString("\n")
       ).get
       val statements = script.split(";").map(_.trim).filter(_.nonEmpty)

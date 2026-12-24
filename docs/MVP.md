@@ -24,7 +24,8 @@ documents get updated to match what was learned.
 
 | Document | Subject | Status |
 |---|---|---|
-| `docs/CACHE_SCHEMA.md` | SQLite cache schema, persistence-layer selection, dedupe rules, `init()` verification | Design complete; persistence layer partially stubbed (`DB` connection manager, `init()` stubbed) |
+| `docs/CACHE_SCHEMA.md` | SQLite cache schema, persistence-layer selection, dedupe rules, `init()` verification | Design complete for dedupe; persistence layer partially stubbed (`DB` connection manager, `init()` stubbed) |
+| `docs/HANDOFF_DEDUPE.md` | Briefing for the next working session: what's built, what remains, facts that cost time | Current as of 2026-12-23 |
 | `docs/normalization/Normalizer.md` | Normalizer rules: publish-date filtering, HTML stripping (JSoup), title-case normalization; purity contract | Implemented; documented behaviors covered by `NormalizerSuite` |
 | `README.md` | Environment setup, Theater description, model selection | Current |
 | `THOUGHTS_AND_NOTES.md` | Agentic workflow notes, ongoing discussion | Living |
@@ -150,8 +151,9 @@ no dependency edges of their own:
 | --- | --- |
 | `jobseeker.core` | Canonical domain types, `SourceAdapter` and `SourceAdapterConfig`, `CacheConfig`, per-source client and config objects under `core.adzuna` and `core.remotely` |
 | `jobseeker.source` | `SourceAdapter` implementations: `Adzuna`, `Remotely` |
-| `jobseeker.persistence` | `DB`, the SQLite connection manager (`usingConnection`, `init()`, `close()`); connection handling only, no statements |
+| `jobseeker.persistence` | `DB`, the SQLite connection manager (`usingConnection`, `init()`, `close()`); connection handling only, no statements. `PostingCodec`: the `JobPosting` ⇄ row codec owning the token mapping and `detail_score`/`detail_bonus`, with `CachedPosting` carrying the cache-only fields |
 | `jobseeker.normalization` | `Normalizer`: publish-date filtering, HTML stripping, title-case normalization. Stateless utility object; pure, no `DB` handle. Rules in `docs/normalization/Normalizer.md` |
+| `jobseeker.dedupe` | `DedupeKey`: canonical `company \u001f title` key computation per `docs/CACHE_SCHEMA.md` section 5. Pure stateless utility object; the batch writer will join it when implemented |
 
 Dependencies between packages are not enforced by the build, so they are a
 code-review concern rather than a compile-time one. `jobseeker.core` is still
@@ -391,3 +393,6 @@ source-posting-id-then-URL-then-company-title-location rule.
 | 2026-12-23 | Section 2: `Normalized.rejected` now carries `Rejected` pairs (posting plus reason), linking each rejected posting to why it left the pipeline; the `Normalizer` stub is a pure object with `normalize(Extracted): Normalized`. Implementation still on hold pending the stage wiring |
 | 2026-12-23 | Section 2: recorded the accounting principle — extraction failures, normalization rejections, and dedupe collisions ride forward through the stage wrappers into the fan-in, so the `Report` accounts for what didn't make it through. `Normalized` gains carried-forward `failures`; `Deduplicated` gains `failures` and `rejected`; `Scored` gains all three error vectors |
 | 2026-12-23 | `Normalizer.normalize` implemented per `docs/normalization/Normalizer.md`: publish-date filter (future dates rejected as `Rejected` pairs), JSoup HTML stripping (empty `Safelist`) on title/company name/description with `rawText` untouched, book-title casing with whitespace collapsing. `NormalizerSuite` covers the documented behaviors; sections 1b and 2 updated to reflect the implementation |
+| 2026-12-23 | Section 1b: `CACHE_SCHEMA.md` status updated to "design complete for dedupe" — its batch protocol was reworked against decisions 4.1, 4.3, and 4.4, closing all four recorded staleness items |
+| 2026-12-23 | Section 3: `jobseeker.dedupe` package recorded; `DedupeKey` implemented per `docs/CACHE_SCHEMA.md` section 5 with `DedupeKeySuite` covering the documented behaviors |
+| 2026-12-23 | Section 3: `jobseeker.persistence` extended with `PostingCodec`, the row codec per `docs/CACHE_SCHEMA.md` sections 2–3, with `CachedPosting` for the resolve pass and `PostingCodecSuite` covering the mapping and schema round-trips |

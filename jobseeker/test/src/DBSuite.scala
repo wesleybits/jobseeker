@@ -123,7 +123,7 @@ object DBSuite extends TestSuite:
       try
         await(db.init())
         assert(tableExists(keeper, "schema_meta"))
-        assert(metaValue(keeper, "schema_version") == Some("1"))
+        assert(metaValue(keeper, "schema_version") == Some(DB.currentSchemaVersion))
       finally
         db.close()
         keeper.close()
@@ -143,13 +143,14 @@ object DBSuite extends TestSuite:
     test("init() fails with MismatchingSchemaVersion on a foreign version"):
       // Build a Jobseeker-shaped database, then rewrite the version row to
       // simulate a database at a different schema_version.
+      val foreignVersion = if DB.currentSchemaVersion == "9" then "8" else "9"
       val (keeper, db) = freshDb()
       try
         await(db.init())
-        exec(keeper, "UPDATE schema_meta SET value = '2' WHERE key = 'schema_version'")
+        exec(keeper, s"UPDATE schema_meta SET value = '$foreignVersion' WHERE key = 'schema_version'")
         val ex = intercept[DB.MismatchingSchemaVersion]:
           await(db.init())
-        assert(ex.foundVersion == "2")
+        assert(ex.foundVersion == foreignVersion)
       finally
         db.close()
         keeper.close()
