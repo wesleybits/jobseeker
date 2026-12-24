@@ -24,7 +24,7 @@ documents get updated to match what was learned.
 
 | Document | Subject | Status |
 |---|---|---|
-| `docs/CACHE_SCHEMA.md` | SQLite cache schema, persistence-layer selection, dedupe rules, `init()` verification | Design complete for dedupe; persistence layer partially stubbed (`DB` connection manager, `init()` stubbed) |
+| `docs/CACHE_SCHEMA.md` | SQLite cache schema, persistence-layer selection, dedupe rules, `init()` verification | Design complete for dedupe; persistence layer implemented (`DB` connection manager, `init()` verified per section 4.5) |
 | `docs/HANDOFF_DEDUPE.md` | Briefing for the next working session: what's built, what remains, facts that cost time | Current as of 2026-12-23 |
 | `docs/normalization/Normalizer.md` | Normalizer rules: publish-date filtering, HTML stripping (JSoup), title-case normalization; purity contract | Implemented; documented behaviors covered by `NormalizerSuite` |
 | `README.md` | Environment setup, Theater description, model selection | Current |
@@ -153,12 +153,25 @@ no dependency edges of their own:
 | `jobseeker.source` | `SourceAdapter` implementations: `Adzuna`, `Remotely` |
 | `jobseeker.persistence` | `DB`, the SQLite connection manager (`usingConnection`, `init()`, `close()`); connection handling only, no statements. `PostingCodec`: the `JobPosting` ⇄ row codec owning the token mapping and `detail_score`/`detail_bonus`, with `CachedPosting` carrying the cache-only fields |
 | `jobseeker.normalization` | `Normalizer`: publish-date filtering, HTML stripping, title-case normalization. Stateless utility object; pure, no `DB` handle. Rules in `docs/normalization/Normalizer.md` |
-| `jobseeker.dedupe` | `DedupeKey`: canonical `company \u001f title` key computation per `docs/CACHE_SCHEMA.md` section 5. Pure stateless utility object; the batch writer will join it when implemented |
+| `jobseeker.dedupe` | `DedupeKey`: canonical `company \u001f title` key computation per `docs/CACHE_SCHEMA.md` section 5, plus `Merger`: the per-field merge of design 4.4, pure, depending on `core` and `persistence` only. The window comparison, the DB-touching resolve pass, and the batch writer will join this package when implemented |
 
 Dependencies between packages are not enforced by the build, so they are a
-code-review concern rather than a compile-time one. `jobseeker.core` is still
-the intended root: nothing in it depends on `jobseeker.source`,
-`jobseeker.persistence`, or `jobseeker.normalization`.
+code-review concern rather than a compile-time one. The intended dependency
+edges are:
+
+| Package | May depend on |
+| --- | --- |
+| `jobseeker.core` | — (the root; nothing depends on it depending on anything) |
+| `jobseeker.source` | `core` |
+| `jobseeker.persistence` | `core` |
+| `jobseeker.normalization` | `core` |
+| `jobseeker.dedupe` | `core`, `persistence` |
+| `jobseeker.scoring`, `jobseeker.reports`, `jobseeker.drafts` (when implemented) | `core`, `persistence` |
+
+`dedupe` depends on `persistence` because dedupe needs database access to
+assess whether a posting has been seen before. Scoring, reporting, and drafts
+follow the same shape once implemented. `jobseeker.core` remains the root:
+nothing in it depends on any other package.
 
 Scoring, generation, reporting, and CLI packaging will arrive as packages when
 they are implemented, and will be split into modules only if there is a reason
@@ -394,5 +407,9 @@ source-posting-id-then-URL-then-company-title-location rule.
 | 2026-12-23 | Section 2: recorded the accounting principle — extraction failures, normalization rejections, and dedupe collisions ride forward through the stage wrappers into the fan-in, so the `Report` accounts for what didn't make it through. `Normalized` gains carried-forward `failures`; `Deduplicated` gains `failures` and `rejected`; `Scored` gains all three error vectors |
 | 2026-12-23 | `Normalizer.normalize` implemented per `docs/normalization/Normalizer.md`: publish-date filter (future dates rejected as `Rejected` pairs), JSoup HTML stripping (empty `Safelist`) on title/company name/description with `rawText` untouched, book-title casing with whitespace collapsing. `NormalizerSuite` covers the documented behaviors; sections 1b and 2 updated to reflect the implementation |
 | 2026-12-23 | Section 1b: `CACHE_SCHEMA.md` status updated to "design complete for dedupe" — its batch protocol was reworked against decisions 4.1, 4.3, and 4.4, closing all four recorded staleness items |
+| 2026-12-23 | Section 1b: `CACHE_SCHEMA.md` status corrected — the persistence layer is implemented, not partially stubbed; `DB.init()` carries the full section 4.5 verification, covered by `DBSuite` |
 | 2026-12-23 | Section 3: `jobseeker.dedupe` package recorded; `DedupeKey` implemented per `docs/CACHE_SCHEMA.md` section 5 with `DedupeKeySuite` covering the documented behaviors |
 | 2026-12-23 | Section 3: `jobseeker.persistence` extended with `PostingCodec`, the row codec per `docs/CACHE_SCHEMA.md` sections 2–3, with `CachedPosting` for the resolve pass and `PostingCodecSuite` covering the mapping and schema round-trips |
+| 2026-12-23 | Section 3: intended package dependency edges recorded — `dedupe` may depend on `core` and `persistence` (dedupe needs DB access to detect seen postings); `scoring`, `reports`, and `drafts` will follow the same shape when implemented |
+| 2026-12-23 | `DB.init()` implemented per `docs/CACHE_SCHEMA.md` section 4.5; section 1b status corrected from "partially stubbed" to implemented, covered by `DBSuite` |
+| 2026-12-23 | Section 3: `jobseeker.dedupe.Merger` implemented per `docs/CACHE_SCHEMA.md` design 4.4 — the per-field merge with the enum orderings recorded in section 4.4; `MergerSuite` covers the documented behaviors |

@@ -1,17 +1,18 @@
 # Cache Schema Design — scala-jobseeker
 
-Status: **Design complete for dedupe; implementation pending**
+Status: **Design complete for dedupe; persistence layer implemented (`DB` with full `init()` verification)**
 Last updated: **2026-12-23**
 Owner: wesle
 
 Design notes for the durable cache: a SQLite database that stores `JobPosting`
 values losslessly, deduplicates across sources, and stays portable as a single
 file. The dedupe design — key computation, duplicate blocks, winner selection,
-and the batch protocol — is settled against the decisions in section 4; no dedupe
-implementation code exists yet, and section 7 lists what remains. `build.mill`
-declares `org.xerial:sqlite-jdbc:3.55.0` and `org.playframework.anorm::anorm:3.1.0`;
-the persistence layer is partially stubbed: `DB` exists as a connection manager,
-`init()` is a documented stub.
+and the batch protocol — is settled against the decisions in section 4; the
+persistence and dedupe key pieces under it are built and tested, and section 7
+lists what remains. `build.mill` declares `org.xerial:sqlite-jdbc:3.55.0` and
+`org.playframework.anorm::anorm:3.1.0`; the persistence layer is implemented:
+`DB` exists as the connection manager and `init()` carries the full section
+4.5 verification, covered by `DBSuite`.
 
 ---
 
@@ -27,16 +28,19 @@ the persistence layer is partially stubbed: `DB` exists as a connection manager,
   `:memory:` database (`jdbc:sqlite::memory:`), which is what test fixtures
   use; when defined, the value must be a valid relative path to a database
   file or a location where one should be created.
-- `jobseeker.persistence.DB` exists in `jobseeker/src/persistance/DB.scala`.
+- `jobseeker.persistence.DB` exists in `jobseeker/src/persistence/DB.scala`.
   `JobPostingCache` no longer exists; it was replaced by `DB`, a connection
   manager similar to Play's `DB` object:
   - `usingConnection[A](fn: sql.Connection => A): Future[A]` runs a function
     against the managed connection. The function receives the connection as a
-    given so Anorm operations can use it directly. Connections commit on
-    success; a thrown exception triggers a rollback and is pushed up into the
+    given so Anorm operations can use it directly. The manager opens one
+    transaction per operation (`autoCommit` off); the connection commits on
+    success and a thrown exception triggers a rollback, pushed up into the
     returned `Future`.
-  - `init(): Future[Unit]` is a documented stub; its verification strategy is
-    specified in section 4.5.
+  - `init(): Future[Unit]` is implemented per section 4.5: it checks
+    `schema_meta` against `DB.currentSchemaVersion`, applies
+    `DB.schemaScript` to a new database, and fails with
+    `DB.MismatchingSchemaVersion` or `DB.NotOurDatabase` otherwise.
   - `close(): Unit` is implemented and stops the connection actor; `DB` also
     implements `AutoCloseable`, so it composes with `util.Using`.
   - Internally, a single actor serializes all work on one `java.sql.Connection`,
@@ -462,6 +466,24 @@ field implies ordering every column, not just description length:
   field with different values, the longer text wins for text fields and the more
   specific value wins for enums (`SalaryBounded` beats `Salary`, which beats
   `Unlisted`).
+- **Decided: enum ordering within each merged field.** The specificity orders
+  the variants each field can take:
+  - Location: `Place` beats `Online` — a concrete city, jurisdiction, and
+    country carry more detail than a bare URL. Within `Place`, the longer city
+    wins and a named jurisdiction beats `NotApplicable`.
+  - Employment type: `Contract` beats `FullTime` — it carries term payload;
+    among contracts the longer term wins.
+  - Compensation: `SalaryBounded` > `Salary` > `Unlisted`. `Wage` is an
+    incomparable kind: it beats `Unlisted` but never displaces a salary, and a
+    salary never displaces it.
+  - Jurisdiction: a named jurisdiction beats `NotApplicable`; among named ones
+    the longer name wins.
+- **Caveat: `Wage` vs `Salary` precedence is deferred.** The two are not on the
+  same scale — a lower hourly wage can be worth more annually than a lower
+  salary — so specificity does not order them, and the implementation treats
+    them as non-displacing in both directions. Whether that is the right
+    behavior for real runs is unverified; it will be settled when actual data
+    shows how the case behaves in use.
 
 **Decided: where the merge executes.** The column-by-column merge runs in Scala,
 not in a set-based `UPDATE`. A column-by-column merge needs a per-field ordering
@@ -685,15 +707,22 @@ stands as the remedy.
   supersede losers — including the periodic re-resolution pass for chains.
 - The database-touching objects themselves — statements are written per-user,
   not behind a cache class (section 1).
-- The transaction scope. `DB`'s single connection actor already serializes work,
-  and `usingConnection` commits on success and rolls back on a thrown exception,
-  which is what a batch needs. Anorm's `withTransaction` remains unwired; the
-  batch protocol does not depend on it, since `BEGIN IMMEDIATE`/`COMMIT` can be
-  issued directly through the managed connection.
-- `DB.init()` against the section 4.5 verification strategy, including its
-  exception cases. Currently a documented stub.
+- The batch transaction wrapper. `DB.usingConnection` already serializes work
+  through the single connection actor, opens one transaction per operation,
+  commits on success, and rolls back on a thrown exception — which is what a
+  batch needs. Anorm's `withTransaction` remains unwired; the batch protocol
+  does not depend on it, since `BEGIN IMMEDIATE`/`COMMIT` can be issued
+  directly through the managed connection when the batch writer is
+  implemented.
 
 ### Resolved since the initial checkpoint
+
+- `init()`. Implemented against the section 4.5 verification strategy: two
+  parts (schema/version check, then contents check), failing with
+  `DB.MismatchingSchemaVersion(foundVersion)` or `DB.NotOurDatabase(databaseFile)`
+  as failed `Future`s. `DB.currentSchemaVersion` and `DB.schemaScript` are the
+  single sources of truth. `DBSuite` covers the documented behaviors against
+  isolated in-memory databases.
 
 - JDBC driver dependency. `build.mill` now declares `org.xerial:sqlite-jdbc:3.55.0`
   and `org.playframework.anorm::anorm:3.1.0`. This item is closed.
@@ -874,3 +903,7 @@ simply refuses to run rather than guessing at a migration.
 | 2026-12-23 | `jobseeker.dedupe.DedupeKey` implemented per section 5: NFKC, lowercase, trailing-suffix strip, whitespace collapse, `\u001f` join; exposes `version` matching the `dedupe_key_version` seed. `DedupeKeySuite` covers the documented behaviors |
 | 2026-12-23 | `jobseeker.persistence.PostingCodec` implemented: token mapping both directions per principles 1 and 2, `Row`/`RowValues`/`CachedRow` column structures, `CachedPosting` carrying the cache-only fields for the resolve pass, `detail_score`/`detail_bonus` computed per 4.4, `UnknownToken`/`MissingPayload` failure cases. `PostingCodecSuite` covers the mapping and round-trips through `DB.init()`; the UTF-8 unpaired-surrogate caveat is recorded in the codec's Scaladoc |
 | 2026-12-23 | `PostingCodec` gained Anorm `RowParser`s — `rowParser` and `cachedRowParser` — so row reads go through Anorm instead of raw JDBC. Section 2b corrected: the row *codec* machinery (macros, `GeneratedMapping`) stays unused, but `RowParser` is adopted. Parsers read positionally through the row's public `asList`; `ColumnTypeMismatch` added for wrong-type columns |
+| 2026-12-23 | Decided: enum ordering within each merged field — `Place` beats `Online`; `Contract` beats `FullTime`; `SalaryBounded` > `Salary` > `Unlisted` with `Wage` incomparable to salaries; named jurisdiction beats `NotApplicable` |
+| 2026-12-23 | `jobseeker.dedupe.Merger` implemented per section 4.4: `merge(winner, losers)` applies the per-field precedence in Scala; `mergeCached` additionally recomputes `dedupe_key`, `published_epoch`, and `detail_score`/`detail_bonus` through `DedupeKey`/`PostingCodec`. `MergerSuite` covers the documented behaviors, including the enum orderings decided above |
+| 2026-12-23 | Section 4.4: `Wage` vs `Salary` precedence flagged as a deferred caveat — the two are not on the same scale, so specificity does not order them; the implementation treats them as non-displacing until real runs show the case in use |
+| 2026-12-23 | `DB.init()` implemented per section 4.5: two-part verification (schema/version check, then contents check via `PRAGMA page_count`), failing with `MismatchingSchemaVersion`/`NotOurDatabase` as failed `Future`s; `DBSuite` covers the documented behaviors. Sections 1 and 7 refreshed to move `init()` out of the stub/remaining-work lists |
