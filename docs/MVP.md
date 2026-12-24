@@ -25,7 +25,7 @@ documents get updated to match what was learned.
 | Document | Subject | Status |
 |---|---|---|
 | `docs/CACHE_SCHEMA.md` | SQLite cache schema, persistence-layer selection, dedupe rules, `init()` verification | Design complete for dedupe; persistence layer implemented (`DB` connection manager, `init()` verified per section 4.5) |
-| `docs/HANDOFF_DEDUPE.md` | Briefing for the next working session: what's built, what remains, facts that cost time | Current as of 2026-12-23 |
+| `docs/HANDOFF_DEDUPE.md` | Briefing for the dedupe working session: what's built, what remains, facts that cost time | Retired 2026-12-23: the batch writer is implemented and `CACHE_SCHEMA.md` sections 6–7 carry the remaining deferred work (periodic re-resolution pass) |
 | `docs/normalization/Normalizer.md` | Normalizer rules: publish-date filtering, HTML stripping (JSoup), title-case normalization; purity contract | Implemented; documented behaviors covered by `NormalizerSuite` |
 | `README.md` | Environment setup, Theater description, model selection | Current |
 | `THOUGHTS_AND_NOTES.md` | Agentic workflow notes, ongoing discussion | Living |
@@ -69,6 +69,9 @@ A local-first CLI that ingests job postings from multiple sources, scores them a
 - Vector search / embedding-based retrieval
 - Web UI
 - PDF/DOCX resume ingestion into master profile
+- The periodic re-resolution pass for transitive chains and stale
+  `detail_score` values (`docs/CACHE_SCHEMA.md` sections 6–7). Deferred
+  until real runs show need; do not build speculatively
 
 ---
 
@@ -153,7 +156,7 @@ no dependency edges of their own:
 | `jobseeker.source` | `SourceAdapter` implementations: `Adzuna`, `Remotely` |
 | `jobseeker.persistence` | `DB`, the SQLite connection manager (`usingConnection`, `init()`, `close()`); connection handling only, no statements. `PostingCodec`: the `JobPosting` ⇄ row codec owning the token mapping and `detail_score`/`detail_bonus`, with `CachedPosting` carrying the cache-only fields |
 | `jobseeker.normalization` | `Normalizer`: publish-date filtering, HTML stripping, title-case normalization. Stateless utility object; pure, no `DB` handle. Rules in `docs/normalization/Normalizer.md` |
-| `jobseeker.dedupe` | `DedupeKey`: canonical `company \u001f title` key computation per `docs/CACHE_SCHEMA.md` section 5, plus `Merger`: the per-field merge of design 4.4, pure, depending on `core` and `persistence` only. The window comparison, the DB-touching resolve pass, and the batch writer will join this package when implemented |
+| `jobseeker.dedupe` | `DedupeKey`: canonical `company \u001f title` key computation per `docs/CACHE_SCHEMA.md` section 5, `Merger`: the per-field merge of design 4.4, and `WindowComparison`: the pairwise date-window match of section 5 — all pure, depending on `core` and `persistence` only. `Resolver`: the DB-touching resolve pass of section 5's Scala half, with statements written per-user, plus `resolveBlockOn`, the connection-passing variant the batch's resolve step uses. `BatchWriter`: the batch writer driving section 5's SQL half — insert fast path, `posting_sources` upsert, flag-pending `UPDATE` — then resolving each touched block through `resolveBlockOn`, one transaction per batch |
 
 Dependencies between packages are not enforced by the build, so they are a
 code-review concern rather than a compile-time one. The intended dependency
@@ -413,3 +416,7 @@ source-posting-id-then-URL-then-company-title-location rule.
 | 2026-12-23 | Section 3: intended package dependency edges recorded — `dedupe` may depend on `core` and `persistence` (dedupe needs DB access to detect seen postings); `scoring`, `reports`, and `drafts` will follow the same shape when implemented |
 | 2026-12-23 | `DB.init()` implemented per `docs/CACHE_SCHEMA.md` section 4.5; section 1b status corrected from "partially stubbed" to implemented, covered by `DBSuite` |
 | 2026-12-23 | Section 3: `jobseeker.dedupe.Merger` implemented per `docs/CACHE_SCHEMA.md` design 4.4 — the per-field merge with the enum orderings recorded in section 4.4; `MergerSuite` covers the documented behaviors |
+| 2026-12-23 | Section 3: `jobseeker.dedupe.WindowComparison` implemented per `docs/CACHE_SCHEMA.md` section 5 — the pairwise date-window match in Scala (`ABS(a - b) <= window` for dated pairs, unconditional for a null side per 4.3), `window` a per-run parameter; `WindowComparisonSuite` covers the documented behaviors |
+| 2026-12-23 | Section 3: `jobseeker.dedupe.Resolver` implemented per `docs/CACHE_SCHEMA.md` section 5's Scala half — the first DB-touching object, statements written per-user inside `DB.usingConnection`; `ResolverSuite` covers the documented behaviors against isolated in-memory databases |
+| 2026-12-23 | Section 3: `jobseeker.dedupe.BatchWriter` implemented per `docs/CACHE_SCHEMA.md` section 5's SQL half — insert fast path, `posting_sources` upsert, flag-pending `UPDATE`, then `Resolver.resolveBlockOn` per touched block, one transaction per batch; `Resolver` gained `resolveBlockOn` as the connection-passing variant. `BatchWriterSuite` covers the documented behaviors against isolated in-memory databases |
+| 2026-12-23 | Section 1b: `HANDOFF_DEDUPE.md` marked retired — the dedupe handoff is complete; Section 1: the periodic re-resolution pass recorded in the deferred list, so the deferred work outlives the handoff |

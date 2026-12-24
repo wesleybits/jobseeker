@@ -699,24 +699,50 @@ stands as the remedy.
 
 ## 7. Not yet done
 
-- The `detail_score`/`detail_bonus` per-field merge of 4.4 that consumes the
-  stored scores.
-- The window comparison in Scala: `ABS(a - b) <= :window` for a dated pair,
-  unconditional for a null side.
-- The resolve pass of section 5 — read block, order, merge, write winner back,
-  supersede losers — including the periodic re-resolution pass for chains.
-- The database-touching objects themselves — statements are written per-user,
-  not behind a cache class (section 1).
-- The batch transaction wrapper. `DB.usingConnection` already serializes work
-  through the single connection actor, opens one transaction per operation,
-  commits on success, and rolls back on a thrown exception — which is what a
-  batch needs. Anorm's `withTransaction` remains unwired; the batch protocol
-  does not depend on it, since `BEGIN IMMEDIATE`/`COMMIT` can be issued
-  directly through the managed connection when the batch writer is
-  implemented.
+- The periodic re-resolution pass for transitive chains and stale
+  `detail_score` values (section 6 caveat). Deferred until real runs show
+  need; do not build speculatively.
 
 ### Resolved since the initial checkpoint
 
+- The batch writer. Implemented as `jobseeker.dedupe.BatchWriter`:
+  `writeBatch(postings, window)` drives section 5's SQL half — insert
+  fast path with `ON CONFLICT(stable_id) DO NOTHING` bound per row,
+  `posting_sources` upsert with `last_seen = MAX(last_seen,
+  excluded.last_seen)`, flag-pending `UPDATE` — then calls
+  `Resolver.resolveBlockOn` per touched `dedupe_key`. The whole batch is
+  one transaction: a single `DB.usingConnection` whose commit/rollback
+  the manager owns; an empty batch is a no-op that never touches the
+  connection actor. Postings are grouped by `source` internally; sources
+  must be pre-registered, failing with `UnknownSourceTag(tag)`. `:now`
+  is SQLite's own `datetime('now')` format — `YYYY-MM-DD HH:MM:SS`, UTC
+  — bound once per pass, so writer timestamps and schema defaults sort
+  lexicographically identically. `BatchWriterSuite`
+  covers the documented behaviors against isolated in-memory databases.
+- The resolve pass's connection-passing variant. `Resolver.resolveBlockOn(conn,
+  dedupeKey, window)` runs the block's statements on a caller-supplied
+  connection inside the caller's transaction; `resolveBlock` delegates
+  to it inside its own `usingConnection`, keeping one code path. Covered
+  by `ResolverSuite`.
+
+- The resolve pass. Implemented as `jobseeker.dedupe.Resolver`, the first
+  DB-touching object: statements are written per-user here, not behind a
+  cache class (section 1). `resolveBlock(dedupeKey, window)` reads the
+  block by `dedupe_key` restricted to `active`/`pending`, ordered by
+  `detail_score DESC, detail_bonus DESC, posting_id ASC`, splits the tail
+  per pair through `WindowComparison`, merges through `Merger.mergeCached`,
+  writes the winner back `active` with recomputed cache fields, and sets
+  losers `superseded` with `superseded_by`; rows outside the window stay
+  `active`. Runs inside `DB.usingConnection`, so the transaction scope is
+  the batch's — no Anorm `withTransaction`. `ResolverSuite` covers the
+  documented behaviors against isolated in-memory databases.
+
+- The window comparison. Implemented as `jobseeker.dedupe.WindowComparison`,
+  a pure object exposing `matches(aEpoch, bEpoch, window)`: both sides dated
+  matches when `ABS(a - b) <= window` (seconds against `window` days × 86400),
+  either side null matches unconditionally per 4.3. `window` is a parameter
+  in days so runs use 2, 3, or 4 without touching SQL. `WindowComparisonSuite`
+  covers the documented behaviors.
 - `init()`. Implemented against the section 4.5 verification strategy: two
   parts (schema/version check, then contents check), failing with
   `DB.MismatchingSchemaVersion(foundVersion)` or `DB.NotOurDatabase(databaseFile)`
@@ -907,3 +933,12 @@ simply refuses to run rather than guessing at a migration.
 | 2026-12-23 | `jobseeker.dedupe.Merger` implemented per section 4.4: `merge(winner, losers)` applies the per-field precedence in Scala; `mergeCached` additionally recomputes `dedupe_key`, `published_epoch`, and `detail_score`/`detail_bonus` through `DedupeKey`/`PostingCodec`. `MergerSuite` covers the documented behaviors, including the enum orderings decided above |
 | 2026-12-23 | Section 4.4: `Wage` vs `Salary` precedence flagged as a deferred caveat — the two are not on the same scale, so specificity does not order them; the implementation treats them as non-displacing until real runs show the case in use |
 | 2026-12-23 | `DB.init()` implemented per section 4.5: two-part verification (schema/version check, then contents check via `PRAGMA page_count`), failing with `MismatchingSchemaVersion`/`NotOurDatabase` as failed `Future`s; `DBSuite` covers the documented behaviors. Sections 1 and 7 refreshed to move `init()` out of the stub/remaining-work lists |
+| 2026-12-23 | `jobseeker.dedupe.WindowComparison` implemented per section 5: `matches(aEpoch, bEpoch, window)` — dated pairs compare `ABS(a - b) <= window` days in epoch seconds, a null side matches unconditionally per 4.3; `window` stays a per-run parameter in days. `WindowComparisonSuite` written against the stub, then green; section 7 refreshed |
+| 2026-12-23 | `jobseeker.dedupe.Resolver` implemented per section 5's Scala half: `resolveBlock(dedupeKey, window)` reads the block through `cachedRowParser`, orders fullest-wins, splits the tail per pair through `WindowComparison`, merges through `Merger.mergeCached`, writes the winner back `active` with recomputed cache fields, supersedes losers with `superseded_by`, and leaves out-of-window rows `active`. First DB-touching object: statements per-user, inside `DB.usingConnection`, no `withTransaction`. `ResolverSuite` covers the documented behaviors against isolated in-memory databases; section 7 refreshed |
+| 2026-12-23 | Decided: the batch writer's transaction scope is one `DB.usingConnection` wrapping the whole batch — the manager's commit/rollback *is* the batch's; `Resolver` gained `resolveBlockOn(conn, key, window)`, the connection-passing variant the batch's resolve step uses, with `resolveBlock` delegating to it |
+| 2026-12-23 | Decided: `writeBatch(postings, window)` accepts the batch and groups by `source` internally; `:now` is bound once per pass; sources must be pre-registered, failing with `UnknownSourceTag(tag)` |
+| 2026-12-23 | Decided and implemented: `:now` uses SQLite's own `datetime('now')` format (`YYYY-MM-DD HH:MM:SS`, UTC), replacing the earlier ISO-8601 `T`-separator choice. `MAX(last_seen, ...)` and time-based lookups compare these strings lexicographically, so writer values and schema defaults must sort identically; the `T`-separator caveat is closed. `BatchWriterSuite` covers the format and the MAX behavior against planted default-format timestamps |
+| 2026-12-23 | `jobseeker.dedupe.BatchWriter` implemented per section 5's SQL half: insert fast path with `ON CONFLICT(stable_id) DO NOTHING` bound per row, `posting_sources` upsert with `last_seen = MAX(...)`, flag-pending `UPDATE`, then `resolveBlockOn` per touched key — one transaction per batch. `BatchWriterSuite` covers the documented behaviors against isolated in-memory databases |
+| 2026-12-23 | Noted: `:now`'s `T` separator sorts after `datetime('now')`'s space separator lexicographically, so `MAX(last_seen, ...)` favors writer timestamps over schema defaults; recorded as a caveat in the writer's Scaladoc and the handoff facts |
+| 2026-12-23 | `:now` retyped to `datetime('now')` format per the row above: the caveat is closed, writer and default timestamps sort identically |
+| 2026-12-23 | Noted: SQLite's `hex()` renders BLOBs as bare uppercase hex, so the attribution `IN` list uses quoted bare-hex literals matched against `hex(stable_id)` |
