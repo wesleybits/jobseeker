@@ -19,9 +19,11 @@ package jobseeker.core
   * accounting of what didn't make it all the way through, where things
   * failed, and largely why.
   *
-  * These are stubs. The shapes are placeholders to be settled as each stage
-  * is implemented; nothing here is consumed by the pipeline yet. The source
-  * adapters will be refactored onto these types once the shapes land.
+ * These are stubs for the stages that haven't been implemented yet; the
+ * shapes are placeholders to be settled as each stage is implemented. The
+ * normalize stage is implemented against these types (`Normalized`), per
+ * `docs/normalization/Normalizer.md`. The remaining source adapters will be
+ * refactored onto these types once the shapes land.
   */
 
 /** Output of the fetch stage: one raw batch per configured source.

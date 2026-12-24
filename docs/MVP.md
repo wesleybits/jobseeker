@@ -25,7 +25,7 @@ documents get updated to match what was learned.
 | Document | Subject | Status |
 |---|---|---|
 | `docs/CACHE_SCHEMA.md` | SQLite cache schema, persistence-layer selection, dedupe rules, `init()` verification | Design complete; persistence layer partially stubbed (`DB` connection manager, `init()` stubbed) |
-| `docs/normalization/Normalizer.md` | Normalizer rules: publish-date filtering, HTML stripping (JSoup), title-case normalization; purity contract | Draft; implementation on hold pending pipeline progress types |
+| `docs/normalization/Normalizer.md` | Normalizer rules: publish-date filtering, HTML stripping (JSoup), title-case normalization; purity contract | Implemented; documented behaviors covered by `NormalizerSuite` |
 | `README.md` | Environment setup, Theater description, model selection | Current |
 | `THOUGHTS_AND_NOTES.md` | Agentic workflow notes, ongoing discussion | Living |
 | `AGENTS.md` | Agent agreement and project conventions | Living |
@@ -84,10 +84,13 @@ A local-first CLI that ingests job postings from multiple sources, scores them a
 
 The pipeline operates on `JobPosting`s throughout. The progress types
 (`Raws`, `Extracted`, `Normalized`, `Deduplicated`, `Scored`, `Report`) are
-stubbed in `jobseeker/src/core/PipelineWrappers.scala`; each marks the output
+defined in `jobseeker/src/core/PipelineWrappers.scala`; each marks the output
 at the end of one stage and carries the postings plus any failures or metadata
-the next stage needs. Reporting runs in an aggregation step over the fan-in
-and produces a single `Report` instance.
+the next stage needs. The normalize stage is implemented against these types:
+`Normalizer.normalize(Extracted): Normalized` filters future-dated postings,
+strips HTML, and title-cases, carrying extraction failures forward. Reporting
+runs in an aggregation step over the fan-in and produces a single `Report`
+instance.
 
 **Accounting principle.** Everything the pipeline takes out rides forward:
 extraction failures, normalization rejections, and dedupe collisions travel
@@ -387,3 +390,4 @@ source-posting-id-then-URL-then-company-title-location rule.
 | 2026-12-23 | Section 2: `extract` now takes a `Raws[FetchT]`, so the config tag flows through extraction for source attribution; the fetch-then-extract handoff is fully typed (`Raws -> Extracted`) |
 | 2026-12-23 | Section 2: `Normalized.rejected` now carries `Rejected` pairs (posting plus reason), linking each rejected posting to why it left the pipeline; the `Normalizer` stub is a pure object with `normalize(Extracted): Normalized`. Implementation still on hold pending the stage wiring |
 | 2026-12-23 | Section 2: recorded the accounting principle — extraction failures, normalization rejections, and dedupe collisions ride forward through the stage wrappers into the fan-in, so the `Report` accounts for what didn't make it through. `Normalized` gains carried-forward `failures`; `Deduplicated` gains `failures` and `rejected`; `Scored` gains all three error vectors |
+| 2026-12-23 | `Normalizer.normalize` implemented per `docs/normalization/Normalizer.md`: publish-date filter (future dates rejected as `Rejected` pairs), JSoup HTML stripping (empty `Safelist`) on title/company name/description with `rawText` untouched, book-title casing with whitespace collapsing. `NormalizerSuite` covers the documented behaviors; sections 1b and 2 updated to reflect the implementation |

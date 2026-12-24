@@ -1,6 +1,6 @@
 # Design — Normalizer
 
-Status: **Draft**
+Status: **Implemented**
 Last updated: **2026-12-23**
 Owner: wesle
 
@@ -49,11 +49,12 @@ saw.
 
 ### Pipeline progress types
 
-The pipeline stages are represented by the progress types stubbed in
+The pipeline stages are represented by the progress types defined in
 `jobseeker/src/core/PipelineWrappers.scala`: `Raws`, `Extracted`, `Normalized`,
 `Deduplicated`, `Scored`, and `Report`. The Normalizer's stage output is
-`Normalized`. The shapes are placeholders until the stages are implemented;
-source adapters will be refactored onto these types afterward.
+`Normalized`, implemented against these types. The remaining stage shapes are
+placeholders until those stages are implemented; source adapters will be
+refactored onto these types afterward.
 
 ---
 
@@ -83,7 +84,9 @@ in `docs/MVP.md` section 6 and `docs/CACHE_SCHEMA.md` principle 5.
 
 **Library: JSoup** (`org.jsoup`). It was chosen for its familiar CSS-locator
 API and easy text extraction. Tag removal uses its whole-text extraction so
-markup, scripts, and styles never leak into the cleaned strings.
+markup, scripts, and styles never leak into the cleaned strings. The
+implementation scrubs with `Jsoup.clean(html, new Safelist())`: an empty
+`Safelist` permits no tags, so the output is markup-free text.
 
 ### 2.3 Title-case normalization
 
@@ -92,6 +95,9 @@ as **book-title casing**: every space-delimited word is capitalized.
 
 - Superfluous whitespace is removed (collapsed/trimmed) as part of the
   cleanup.
+- Each word is lowercased before its head is raised, so all-caps and
+  mixed-case input both normalize to book-title casing ("DEVELOPER" becomes
+  "Developer", not left as-is).
 - Seniority tokens are preserved as words ("Senior Developer", "Principal
   Developer" remain distinct jobs), since they carry meaning for scoring.
 - This casing is for reporting and display, and also produces strings
@@ -111,3 +117,17 @@ as **book-title casing**: every space-delimited word is capitalized.
 - **Not a hard filter.** Deterministic filtering is handled by the source
   adapters, before any LLM call (`docs/MVP.md` sections 1 and 8). The
   Normalizer only removes noise and obviously nonsensical data.
+
+---
+
+## 4. Implementation status
+
+Implemented in `jobseeker/src/normalization/Normalizer.scala` as of
+2026-12-23, following the rules above. `NormalizerSuite`
+(`jobseeker/test/src/NormalizerSuite.scala`) covers the documented behaviors:
+the publish-date filter, HTML stripping including script/style non-leakage,
+the `rawText` untouched invariant, book-title casing with whitespace
+collapsing, and the accounting principle (extraction failures riding forward
+alongside rejections). The tests are based solely on documented behaviors,
+not implementation specifics, and run fully isolated — no fixtures needed,
+since the normalizer is pure.

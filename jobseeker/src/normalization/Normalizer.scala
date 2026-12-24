@@ -1,6 +1,10 @@
 package jobseeker.normalization
 
 import jobseeker.core.{Extracted, JobPosting, Normalized, Rejected}
+import org.jsoup.Jsoup
+import org.jsoup.safety.Safelist
+
+import java.time.Instant
 
 /** Normalizes extracted postings: cleans up noise and kicks out the postings
   * that make no sense.
@@ -36,4 +40,58 @@ object Normalizer:
     *   The normalized postings, alongside the rejected postings and their
     *   reasons
     */
-  def normalize(extracted: Extracted): Normalized = ???
+  def normalize(extracted: Extracted): Normalized =
+    val now = Instant.now()
+    val (kept, rejected) = extracted.postings.partition:
+      posting => !isFutureDated(posting.publishDate, now)
+
+    Normalized(
+      postings = kept.map(clean),
+      failures = extracted.failures,
+      rejected = rejected.map(p => Rejected(p, futurePublishDateReason))
+    )
+
+  /** A populated publishDate lying after `now` is a data flaw: the field
+    * names a moment the post appeared, so a future date can't be true.
+    */
+  private def isFutureDated(publishDate: Option[Instant], now: Instant): Boolean =
+    publishDate.exists(_.isAfter(now))
+
+  private val futurePublishDateReason =
+    "publishDate is in the future; the field names a moment the post appeared"
+
+  /** Strips markup from the display fields and title-cases the title and
+    * company name. `rawText` is never touched: it is the literal encoded
+    * data received from the source, and modifying it would break the
+    * stability/reversibility invariants documented in `docs/MVP.md`
+    * section 6.
+    */
+  private def clean(posting: JobPosting): JobPosting =
+    posting.copy(
+      title = titleCase(strip(posting.title)),
+      description = strip(posting.description),
+      hiringCompany = posting.hiringCompany.copy(
+        name = titleCase(strip(posting.hiringCompany.name))
+      )
+    )
+
+  /** Removes all markup using JSoup's whole-text extraction: an empty
+    * Safelist permits no tags, so the output is markup-free text and script
+    * or style content never leaks into the cleaned string.
+    */
+  private def strip(html: String): String =
+    Jsoup.clean(html, new Safelist())
+
+  /** Book-title casing: every space-delimited word capitalized — lowercased
+    * first, then the head raised, so "DEVELOPER" becomes "Developer" and
+    * acronyms are not special-cased. Superfluous whitespace is collapsed and
+    * trimmed. Seniority tokens are held on to, since "Senior Developer" and
+    * "Principal Developer" are different jobs.
+    */
+  private def titleCase(text: String): String =
+    text
+      .split("\\s+")
+      .filter(_.nonEmpty)
+      .map(_.toLowerCase)
+      .map(word => word.head.toUpper +: word.tail)
+      .mkString(" ")
