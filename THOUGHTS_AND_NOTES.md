@@ -60,7 +60,7 @@ consumed, and altered in partnership with your agent.
 
 For major design changes:
 
-0. Discuss the next unit of work with the AI. Produce a document that outlines
+1. Discuss the next unit of work with the AI. Produce a document that outlines
 what changes are occurring, and update existing design documentation. Now, put
 the AI aside. YOUR work starts.
     - If you're adding things to the project, just have it clear in your mind
@@ -68,19 +68,19 @@ the AI aside. YOUR work starts.
     - If you're changing existing things, then keep a separate document listing
     which modules are being changed. This is your Blast-Radius Analysis.
 
-1. Create/update embedded documentation, products, ATDs, enums, and traits.
+2. Create/update embedded documentation, products, ATDs, enums, and traits.
     - This is YOUR work, so do it without the LLM's help.
     - This is vital pre-work for any Scala program. Always start with defining
     your types, since that's going to make your implementation intentions clear.
     - Properly specified types will act as guardrails, guiding your agent toward
     the intended implementations.
 
-2. Blow out any stale implementations effected by the changes, leaving
+3. Blow out any stale implementations effected by the changes, leaving
 behind only stubs and updated documentation. New modules get stubbed and likewise
 documented. Discarded modules get deleted entirely.
     - Again, YOUR work. No LLMs here. Not yet.
 
-3. Blow out whole test suites for the modules and features you're changing.
+4. Blow out whole test suites for the modules and features you're changing.
 Whole suites, not individual tests. For new modules: provide empty test suites.
     - Again, your work.
     - If you're using tests to prevent bugs from reappearing, these
@@ -89,17 +89,17 @@ Whole suites, not individual tests. For new modules: provide empty test suites.
     - Be sure the project compiles and the remaining tests pass before
     proceeding.
 
-4. Being mindful of inter-modular dependencies, start working the agent through
+5. Being mindful of inter-modular dependencies, start working the agent through
 the TDD flow in a back-to-front manner (less dependent modules first):
     1. Write tests against the module's embedded documentation.
     2. Fill in the implementation stubs until tests pass.
     3. Clear the context, and repeat until done.
 
-5. Have the AI replace missing feature testing, one fresh context per feature
+6. Have the AI replace missing feature testing, one fresh context per feature
 suite. Feature documentation should be used to implement these tests. Use them
 to confirm that these changed features still work.
 
-6. Clean up! Now it's your turn again. Make sure tests pass without issues. Make
+7. Clean up! Now it's your turn again. Make sure tests pass without issues. Make
 sure the build is fine. Also give it a run yourself, just to make sure.
 
 The drawback to using this workflow is that the diffs are hellish to look at. I
@@ -316,6 +316,9 @@ There's no lesson here. I just was sucked into an unplanned meeting answering
 for unrecorded architectural changes. It lasted two hours. If I kept the document
 up-to-date, then it wouldn't have happened at all.
 
+Now the document's up-to-date. Just gotta remember to have Qwen to front-load it
+into context every session so it STAYS up-to-date.
+
 ## Finishing Initial Database Code
 
 Alright, so this was mostly some docs wrangling. Put together some things, new stubs,
@@ -329,22 +332,57 @@ frontier models. I'll need to add some tuning to it later to make sure that it
 doesn't spin uselessly in doubt on my next try.
 
 Fired up Qwen again, and got the DB design hashed out enough to spec, test, and
-implement `DB.init()`. This tries to determine if the database we're connecting
+implementing `DB.init()`. This tries to determine if the database we're connecting
 to is something we recognize (not putting it past users to try to double-stuff their
 SQLite databases), or if it's empty. If we recognize it, we don't do anything to
 it: no action needed. If we don't recognize it, we refuse to touch it further,
 though I'm pretty sure this will frustrate users, I'm sure that it'll frustrate
-them more if we let Jobseeker stomp all over their database.
+them more if we let Jobseeker stomp all over their preexisting database because
+the alternative I was considering would be to WIPE EVERYTHING before we started
+using it.
 
 For Scala SQL, I picked ANORM, since it's pretty simple and fairly close to the
 JDBC. What I wasn't anticipating was Qwen was perfectly capable of jacking open
 the source jar and writing itself an ANORM usage guide. Neat. I should keep this
 stuck in the back of my mind the next time I ask an agent to use an obscure or
 poorly-documented library. If in want of some documentation, ask the agent
-to write it!
+to write it! -- Currently Qwen's guide is better than the official ANORM
+documentation!
 
 I did have to step in a couple times. Qwen didn't know where Coursier keeps
 its cache and didn't know where to look. I had to find it.
 
 Qwen also got stuck on some test failures that I had to finish up. But overall,
 about 3 hours of work was saved.
+
+## Multi-Pass Implementation Of A Complicated Process
+
+So, Jobseeker sucks in job posts from online. Then it packs these disparate
+dataforms into a standardized shape. Then it normalizes timestamps and
+textual data. Next step is striping out duplicates without losing any possibly
+extra detail from earlier copies.
+
+First was implement two simple functions: a means to identify duplicates across
+sources, and a means to merge duplicates into a superpost that contained the most
+detail available to us. I don't think this is gonna work in the wild, BUT this
+almost quadrupled the number of test cases I have, and I do make sure that each
+test is meaningful (as in it demonstrates a principal in our continuously
+sprawling documentation), so I can claim that it's well-tested.
+
+Then we moved on to database operations. I'm starting to see the context tax on
+larger asks. At first, a task wouldn't occupy more than 1/5 the max context
+available to Qwen, but the database work takes up over 1/2 of it per task.
+
+We'll probably need a more terse representation for our documentation before
+long. The ongoing project LIVES on this stuff, so it's vital that we keep it in
+some form.
+
+Any way, we implemented the batch protocol for caching and duplication
+detection. We got to the point where we need to make some implementation
+decisions for the actual deduplication step in our process.
+
+It's been going super-smooth with Qwen. I can't multiplex agents like you
+could with Claude, but I'm getting used to the constant context resets. Had to
+add a handoff document for this multistage work. When I'm ready to retire it,
+I'll ask Qwen to move the implementation notes it's accumulating to a different,
+more stable document.
