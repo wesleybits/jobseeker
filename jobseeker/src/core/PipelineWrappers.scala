@@ -108,6 +108,28 @@ case class Normalized(
     rejected: Vector[Rejected]
 )
 
+/** A duplicate drop recorded by the dedupe stage: the posting that was
+  * taken out of the pipeline, paired with what it collided with.
+  *
+  * The shape is settled per the accounting principle: the linkage — which
+  * posting, which winner, which block — is the point, so the reporting
+  * stage can explain largely why a posting never made it through.
+  *
+  * @param posting
+  *   The dropped job posting
+  * @param winnerPostingId
+  *   The winning row's `posting_id` in the cache — the row's
+  *   `superseded_by` value
+  * @param dedupeKey
+  *   The canonical `company \u001f title` key that grouped the pair into
+  *   its duplicate block
+  */
+case class Duplicate(
+    posting: JobPosting,
+    winnerPostingId: Long,
+    dedupeKey: String
+)
+
 /** Output of the dedupe stage: postings that survived duplicate filtering,
   * plus the accounting of what didn't make it through.
   *
@@ -122,13 +144,14 @@ case class Normalized(
   * @param rejected
   *   Normalization rejections carried forward from the normalize stage
   * @param duplicates
-  *   Postings dropped as duplicates, with what they collided with
+  *   Postings dropped as duplicates, each paired with the winner it
+  *   collided with and the key that grouped them
   */
 case class Deduplicated(
     postings: Vector[JobPosting],
     failures: Vector[ExtractFailure],
     rejected: Vector[Rejected],
-    duplicates: Vector[String]
+    duplicates: Vector[Duplicate]
 )
 
 /** Output of the scoring stage: postings carrying their scores, plus the
@@ -153,7 +176,7 @@ case class Scored(
     scored: Vector[(JobPosting, String)],
     failures: Vector[ExtractFailure],
     rejected: Vector[Rejected],
-    duplicates: Vector[String]
+    duplicates: Vector[Duplicate]
 )
 
 /** Final output of the pipeline: the aggregated match report.
