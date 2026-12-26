@@ -2,7 +2,7 @@
 # MVP Specification — scala-jobseeker
 
 Status: **Draft / Planning**
-Last updated: **2026-12-23**
+Last updated: **2026-12-25**
 Owner: wesle
 
 This is the high-level specification, and doubles as the index for the
@@ -24,8 +24,8 @@ documents get updated to match what was learned.
 
 | Document | Subject | Status |
 |---|---|---|
-| `docs/CACHE_SCHEMA.md` | SQLite cache schema, persistence-layer selection, dedupe rules, `init()` verification | Design complete for dedupe; persistence layer implemented (`DB` connection manager, `init()` verified per section 4.5) |
-| `docs/HANDOFF_DEDUPE.md` | Briefing for the deduplicate pipeline stage: what's built, the `Normalized -> Deduplicated` design questions, facts that cost time | Current as of 2026-12-23 |
+| `docs/CACHE_SCHEMA.md` | SQLite cache schema, persistence-layer selection, `init()` verification; dedupe rules summarized, design of record in `docs/DEDUPLICATION.md` | Design complete for dedupe; persistence layer implemented (`DB` connection manager, `init()` verified per section 4.5) |
+| `docs/DEDUPLICATION.md` | The dedupe design of record: `dedupe_key` rules, the date window, fullest-wins winner selection, the per-field merge, the batch protocol, the `Deduplicator` stage and its accounting | Implemented; `DeduplicatorSuite` covers the documented behaviors |
 | `docs/normalization/Normalizer.md` | Normalizer rules: publish-date filtering, HTML stripping (JSoup), title-case normalization; purity contract | Implemented; documented behaviors covered by `NormalizerSuite` |
 | `README.md` | Environment setup, Theater description, model selection | Current |
 | `THOUGHTS_AND_NOTES.md` | Agentic workflow notes, ongoing discussion | Living |
@@ -92,9 +92,14 @@ defined in `jobseeker/src/core/PipelineWrappers.scala`; each marks the output
 at the end of one stage and carries the postings plus any failures or metadata
 the next stage needs. The normalize stage is implemented against these types:
 `Normalizer.normalize(Extracted): Normalized` filters future-dated postings,
-strips HTML, and title-cases, carrying extraction failures forward. Reporting
-runs in an aggregation step over the fan-in and produces a single `Report`
-instance.
+strips HTML, and title-cases, carrying extraction failures forward. The
+deduplicate stage is implemented as `jobseeker.dedupe.Deduplicator`:
+`deduplicate(Normalized): Future[Deduplicated]` writes the batch into the
+SQLite cache, resolves the duplicate blocks it touches, and reads the outcome
+back — survivors ride into `Deduplicated.postings`, drops are recorded as
+`Duplicate`s, and the carried-forward accounting passes through untouched. See
+`docs/DEDUPLICATION.md` for the design. Reporting runs in an aggregation step
+over the fan-in and produces a single `Report` instance.
 
 **Accounting principle.** Everything the pipeline takes out rides forward:
 extraction failures, normalization rejections, and dedupe collisions travel
@@ -201,6 +206,7 @@ ends up accepting:
 | `jobseeker.core.remotely.Config` | `tag`, `query`, `rootUrl` |
 | `jobseeker.core.remotely.QueryConfig` | Client-side refinement filters, since the listings endpoint supports only pagination |
 | `jobseeker.core.CacheConfig` | `databaseFile`, exposing `jdbcUrl` |
+| `jobseeker.core.DedupeConfig` | `windowDays`, the dedupe stage's date-window size in days (default 3); see `docs/DEDUPLICATION.md` |
 | `jobseeker.core.WorkProfile` | Worker profile: contact details, `workHistory`, `sideProjects`, `education`, `willingToMove` |
 
 `tag` on every `SourceAdapterConfig` exists so a `JobPosting` can be traced
@@ -421,3 +427,6 @@ source-posting-id-then-URL-then-company-title-location rule.
 | 2026-12-23 | Section 3: `jobseeker.dedupe.BatchWriter` implemented per `docs/CACHE_SCHEMA.md` section 5's SQL half — insert fast path, `posting_sources` upsert, flag-pending `UPDATE`, then `Resolver.resolveBlockOn` per touched block, one transaction per batch; `Resolver` gained `resolveBlockOn` as the connection-passing variant. `BatchWriterSuite` covers the documented behaviors against isolated in-memory databases |
 | 2026-12-23 | Section 1b: `HANDOFF_DEDUPE.md` marked retired — the dedupe handoff is complete; Section 1: the periodic re-resolution pass recorded in the deferred list, so the deferred work outlives the handoff |
 | 2026-12-23 | Section 1b: `HANDOFF_DEDUPE.md` replaced with a fresh briefing for the `Normalized -> Deduplicated` pipeline stage — cache pieces status, the stage's composition plan, open design questions, and durable facts |
+| 2026-12-25 | `Deduplicator` implemented: the `Normalized -> Deduplicated` stage writes the batch through `BatchWriter`, then reads the outcome back from the cache — `superseded` rows become `Duplicate` drops (dropped posting + winner `posting_id` + `dedupe_key`), seen-before postings are silently absorbed, and the carried-forward accounting rides through. `DeduplicatorSuite` covers the documented behaviors against isolated in-memory databases |
+| 2026-12-25 | Sections 2, 3, 4: the deduplicate stage recorded — `Deduplicator`/`DedupeConfig` in the package and configuration tables; `Deduplicated.duplicates` and `Scored.duplicates` carry the structured `Duplicate` type |
+| 2026-12-25 | Section 1b: `docs/DEDUPLICATION.md` created as the consolidated dedupe design of record; `docs/HANDOFF_DEDUPE.md` deleted, its settled decisions and durable facts absorbed into the new document |

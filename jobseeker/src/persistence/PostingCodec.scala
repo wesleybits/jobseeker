@@ -22,7 +22,8 @@ import java.time.Instant
   * @param publishedEpoch
   *   Unix epoch seconds from `published_epoch`, or null when undated
   * @param detailScore
-  *   Populated-field count plus bonuses, per design 4.4
+  *   Populated-field count plus bonuses, per DEDUPLICATION.md section 6
+  *   (CACHE_SCHEMA.md 4.4)
   * @param detailBonus
   *   `description.length / 1000` floored, as tie-break
   * @param status
@@ -609,7 +610,7 @@ object PostingCodec:
 
   /** The populated-field count over mergeable columns, plus one bonus each
     * for compensation, location, employment type, and publish date. Per
-    * design 4.4, `company_*` and the always-defined text columns
+    * DEDUPLICATION.md section 6 (CACHE_SCHEMA.md 4.4), `company_*` and the always-defined text columns
     * (`title`, `description`, `job_post_url`) are excluded: they are NOT
     * NULL on every row and counting them would inflate every score equally.
     *
@@ -625,7 +626,7 @@ object PostingCodec:
       (if posting.location != null then 1 else 0) +
       (if posting.publishDate.isDefined then 1 else 0)
 
-  /** `description.length / 1000`, floored — the tie-break of design 4.4.
+  /** `description.length / 1000`, floored — the tie-break of DEDUPLICATION.md section 6 (CACHE_SCHEMA.md 4.4).
     * Rewards a longer description without letting a 5000-character scrape
     * artifact out-rank a genuinely fuller row.
     *

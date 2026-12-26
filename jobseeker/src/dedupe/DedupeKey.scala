@@ -3,7 +3,8 @@ package jobseeker.dedupe
 import jobseeker.core.{Company, JobPosting}
 
 /** Computes the `dedupe_key` that groups postings into fuzzy duplicate
-  * blocks, per `docs/CACHE_SCHEMA.md` section 5.
+  * blocks, per `docs/DEDUPLICATION.md` section 4; details in
+  * `docs/CACHE_SCHEMA.md` sections 4–5.
   *
   * The rules, in order:
   *   1. Unicode NFKC normalize.

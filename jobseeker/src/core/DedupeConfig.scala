@@ -10,7 +10,7 @@ package jobseeker.core
   *   The date-window size in days for the dedupe stage's duplicate
   *   comparison: two dated postings sharing a `dedupe_key` count as
   *   reposts when `ABS(a - b) <= windowDays`. Per
-  *   `docs/CACHE_SCHEMA.md` section 5, runs use 2, 3, or 4; the default
+  *   `docs/DEDUPLICATION.md` section 5, runs use 2, 3, or 4; the default
   *   is the middle of that range. The window is applied per pair in
   *   Scala, so a run can compare windows without touching SQL.
   */

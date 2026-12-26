@@ -48,8 +48,8 @@ class Deduplicator(db: DB, config: DedupeConfig)(using ExecutionContext):
 
   /** Runs the stage: dedupes the normalized batch through the cache.
     *
-    * Writes the batch (one transaction per batch, per
-    * `docs/CACHE_SCHEMA.md` section 5), then reads the outcome of this
+  * Writes the batch (one transaction per batch, per
+  * `docs/DEDUPLICATION.md` section 7), then reads the outcome of this
     * batch's postings back: a row that ended `superseded` is a duplicate
     * drop paired with its winner and the key that grouped them, a row
     * that ended `active` is a survivor, and a posting whose row the fast

@@ -1,7 +1,7 @@
 # Cache Schema Design — scala-jobseeker
 
 Status: **Design complete for dedupe; persistence layer implemented (`DB` with full `init()` verification)**
-Last updated: **2026-12-23**
+Last updated: **2026-12-25**
 Owner: wesle
 
 Design notes for the durable cache: a SQLite database that stores `JobPosting`
@@ -13,6 +13,13 @@ lists what remains. `build.mill` declares `org.xerial:sqlite-jdbc:3.55.0` and
 `org.playframework.anorm::anorm:3.1.0`; the persistence layer is implemented:
 `DB` exists as the connection manager and `init()` carries the full section
 4.5 verification, covered by `DBSuite`.
+
+The dedupe design itself — `dedupe_key` rules, the date window, fullest-wins
+winner selection, the per-field merge, the batch protocol's shape, and the
+`Deduplicator` stage — is consolidated in `docs/DEDUPLICATION.md`, the design
+of record for deduplication. This document keeps the schema DDL, the
+persistence-layer decisions, and the `init()` verification; `DEDUPLICATION.md`
+cross-references the sections here rather than duplicating them.
 
 ---
 
@@ -942,3 +949,4 @@ simply refuses to run rather than guessing at a migration.
 | 2026-12-23 | Noted: `:now`'s `T` separator sorts after `datetime('now')`'s space separator lexicographically, so `MAX(last_seen, ...)` favors writer timestamps over schema defaults; recorded as a caveat in the writer's Scaladoc and the handoff facts |
 | 2026-12-23 | `:now` retyped to `datetime('now')` format per the row above: the caveat is closed, writer and default timestamps sort identically |
 | 2026-12-23 | Noted: SQLite's `hex()` renders BLOBs as bare uppercase hex, so the attribution `IN` list uses quoted bare-hex literals matched against `hex(stable_id)` |
+| 2026-12-25 | Dedupe design consolidated into `docs/DEDUPLICATION.md` (the design of record); `docs/HANDOFF_DEDUPE.md` deleted, its settled decisions and durable facts absorbed there. This document keeps the schema DDL, persistence-layer selection, and `init()` verification; sections 4–5 remain the source for the rules summarized in the new doc |

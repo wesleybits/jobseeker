@@ -11,8 +11,8 @@ import java.time.format.DateTimeFormatter
 import scala.concurrent.{Future, ExecutionContext}
 
 /** Writes a batch of postings into the cache, driving the SQL half of the
-  * batch protocol documented in `docs/CACHE_SCHEMA.md` section 5, then
-  * resolves every duplicate block the batch touched.
+  * batch protocol documented in `docs/DEDUPLICATION.md` section 7; details in
+  * `docs/CACHE_SCHEMA.md` sections 4–5.
   *
   * Per batch, in order:
   *   1. Exact-duplicate fast path: `INSERT INTO job_postings ...
@@ -22,7 +22,7 @@ import scala.concurrent.{Future, ExecutionContext}
   *   2. `posting_sources` attribution: every source that produced a
   *      posting is upserted with
   *      `last_seen = MAX(last_seen, excluded.last_seen)`, accumulated
-  *      rather than overwritten per design 4.4.
+  *      rather than overwritten per DEDUPLICATION.md section 6.
   *   3. Flag-pending: every `active` row sharing a `dedupe_key` block
   *      with another `active` row becomes `pending` — the candidate set
   *      the resolve pass reads, not a decision.
@@ -43,8 +43,8 @@ import scala.concurrent.{Future, ExecutionContext}
   * `YYYY-MM-DD HH:MM:SS`, UTC, space separator — so writer-supplied
   * timestamps sort lexicographically identically to schema defaults,
   * which `MAX(last_seen, excluded.last_seen)` and any future time-based
-  * lookup depend on. `:window` is a per-run parameter in days, applied
-  * per pair in Scala by the resolve pass (section 5); it is deliberately
+  * `:window` is a per-run parameter in days, applied
+  * per pair in Scala by the resolve pass (DEDUPLICATION.md section 5); it is deliberately
   * not a parameter of the SQL half.
   *
   * Sources must be pre-registered: `job_postings.source_id` is a foreign
@@ -60,7 +60,7 @@ class BatchWriter(db: DB)(using ExecutionContext):
   /** Writes one batch of postings and resolves the blocks it touched.
     *
     * Postings are grouped by `source` internally; the SQL half runs per
-    * group so `:source_id` binds once per group, per section 5. An empty
+    * group so `:source_id` binds once per group, per DEDUPLICATION.md section 7. An empty
     * batch is a no-op that opens and commits an empty transaction.
     *
     * @param postings
@@ -79,7 +79,7 @@ class BatchWriter(db: DB)(using ExecutionContext):
       db.usingConnection: conn =>
         given sql.Connection = conn
 
-        // `:now`, bound once per pass (section 5): SQLite's own
+        // `:now`, bound once per pass (DEDUPLICATION.md section 7): SQLite's own
         // `datetime('now')` format — `YYYY-MM-DD HH:MM:SS`, UTC — so
         // writer values and schema defaults sort identically under
         // lexicographic comparison.

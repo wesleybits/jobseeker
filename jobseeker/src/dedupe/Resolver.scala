@@ -6,8 +6,8 @@ import jobseeker.persistence.{CachedPosting, DB, PostingCodec}
 import java.sql
 import scala.concurrent.{Future, ExecutionContext}
 
-/** Resolves pending duplicate blocks per `docs/CACHE_SCHEMA.md` section 5's
-  * Scala half.
+/** Resolves pending duplicate blocks per `docs/DEDUPLICATION.md` section 7's
+  * Scala half; details in `docs/CACHE_SCHEMA.md` sections 4–5.
   *
   * Per pending duplicate block:
   *   1. Read the block's rows by `dedupe_key`, restricted to `status =
@@ -26,7 +26,7 @@ import scala.concurrent.{Future, ExecutionContext}
   * `active` (as the winner) or `superseded` (as a loser).
   *
   * This is the first DB-touching object: statements are written per-user
-  * here, not behind a cache class (design principle, section 1). It runs
+  * here, not behind a cache class (design principle, CACHE_SCHEMA.md section 1). It runs
   * inside `DB.usingConnection`, whose transaction scope is already the
   * batch's — one transaction per operation, commit on success, rollback on
   * throw — so no Anorm `withTransaction` is used. A throw propagates out

@@ -12,10 +12,10 @@ import jobseeker.core.{
 }
 import jobseeker.persistence.{CachedPosting, PostingCodec}
 
-/** Applies the per-field merge of `docs/CACHE_SCHEMA.md` design 4.4 onto a
+/** Applies the per-field merge of `docs/DEDUPLICATION.md` section 6 onto a
   * duplicate block's winner, inheriting the best values from the losers.
   *
-  * The precedence rules, per 4.4:
+  * The precedence rules, per DEDUPLICATION.md section 6:
   *   - **Never merged:** `stable_id` and `raw_text` describe the content of
   *     the row that produced them, so the winner keeps its own; likewise
   *     `source_id`, which identifies the producing source.
@@ -91,7 +91,7 @@ object Merger:
       case Jurisdiction.Province(name) => 1 + name.length
       case Jurisdiction.Country(name) => 1 + name.length
 
-    // Location: Place beats Online (per 4.4, a concrete location carries
+    // Location: Place beats Online (per DEDUPLICATION.md section 6, a concrete location carries
     // more detail than a bare URL). Within Place, the longer city wins and
     // a named jurisdiction beats NotApplicable.
     def location: Location =

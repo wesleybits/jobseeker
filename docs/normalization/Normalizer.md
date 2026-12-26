@@ -14,7 +14,7 @@ SourceAdapter -> Raws -> Extracted -> Normalized -> Deduplicated -> Scored -> Re
 
 It cleans up postings and discards the ones that make no sense. It is **not**
 the deduplicator — that is a separate, later stage. See
-`docs/CACHE_SCHEMA.md` section 5 for dedupe rules.
+`docs/DEDUPLICATION.md` for the dedupe rules.
 
 This document is a guideline, not a strict standard, per the convention in
 `docs/MVP.md`.
@@ -110,8 +110,8 @@ as **book-title casing**: every space-delimited word is capitalized.
 
 ## 3. What the Normalizer is not
 
-- **Not the deduplicator.** Dedupe is specified in `docs/CACHE_SCHEMA.md`
-  section 5 and runs after normalization.
+- **Not the deduplicator.** Dedupe is specified in `docs/DEDUPLICATION.md`
+  and runs after normalization.
 - **Not a persistence participant.** No `DB` parameter, no statements. The
   `jobseeker.persistence` package is connection handling only.
 - **Not a hard filter.** Deterministic filtering is handled by the source

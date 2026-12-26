@@ -197,7 +197,8 @@ are supported too.
 
 **Batch execution** pairs naturally with `.bind`: `BatchSql` runs the same
 statement against many parameter sets in one JDBC batch — the shape the
-cache's batch protocol (CACHE_SCHEMA.md section 5) will want:
+cache's batch protocol (`docs/DEDUPLICATION.md` section 7; details in
+`docs/CACHE_SCHEMA.md` sections 4–5) will want:
 
 ```scala
 val batch = BatchSql(
