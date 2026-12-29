@@ -28,3 +28,8 @@ object jobseeker extends CommonScalaModule:
 
 object theater extends CommonScalaModule
 
+object ollama extends CommonScalaModule:
+  def mvnDeps = Seq(
+    mvn"com.lihaoyi::upickle:4.4.3"
+  )
+
