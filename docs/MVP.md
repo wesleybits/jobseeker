@@ -32,10 +32,8 @@ documents get updated to match what was learned.
 | `AGENTS.md` | Agent agreement and project conventions | Living |
 | `docs/apis/adzuna/swagger.json` | Adzuna API spec | Reference |
 | `docs/apis/remotely/openapi.json` | Remotely API spec | Reference |
-
-An Ollama API spec is not yet present under `docs/apis/`. Whether Ollama
-publishes one upstream is unverified; if it does not, one will need to be
-authored. See section 7.
+| `docs/apis/ollama/openapi.yaml` | Ollama API spec | Reference |
+| `docs/OLLAMA.md` | Ollama integration design of record: `ollama` module layout, schema families, config, client behavior contract, test strategy | Design complete, not yet implemented |
 
 ---
 
@@ -300,10 +298,10 @@ refers to this contract, not a separate component. The interface to it is
 not yet specified; that will be worked when the scorer is implemented, using
 the Ollama OpenAPI JSON the user will provide.
 
-No Ollama client exists yet, so no request or response codec has been written.
-`docs/apis/` currently holds specs for Adzuna and Remotely only. Whether Ollama
-publishes an OpenAPI document upstream is unverified; if it does not, one will
-need to be authored.
+No Ollama client exists yet, but the API spec is now present at
+`docs/apis/ollama/openapi.yaml`, and the integration design of record is
+`docs/OLLAMA.md`: a standalone `ollama` module covering the documented API
+surface.
 
 Endpoint: `/v1/systemone`
 
@@ -430,3 +428,4 @@ source-posting-id-then-URL-then-company-title-location rule.
 | 2026-12-25 | `Deduplicator` implemented: the `Normalized -> Deduplicated` stage writes the batch through `BatchWriter`, then reads the outcome back from the cache — `superseded` rows become `Duplicate` drops (dropped posting + winner `posting_id` + `dedupe_key`), seen-before postings are silently absorbed, and the carried-forward accounting rides through. `DeduplicatorSuite` covers the documented behaviors against isolated in-memory databases |
 | 2026-12-25 | Sections 2, 3, 4: the deduplicate stage recorded — `Deduplicator`/`DedupeConfig` in the package and configuration tables; `Deduplicated.duplicates` and `Scored.duplicates` carry the structured `Duplicate` type |
 | 2026-12-25 | Section 1b: `docs/DEDUPLICATION.md` created as the consolidated dedupe design of record; `docs/HANDOFF_DEDUPE.md` deleted, its settled decisions and durable facts absorbed into the new document |
+| 2026-12-26 | `docs/OLLAMA.md` created as the Ollama integration design of record; section 1b indexed the Ollama spec and the new design document; the "no Ollama spec exists" notes in sections 1b and 7 removed |
